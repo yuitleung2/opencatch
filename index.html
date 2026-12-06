@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+  <!-- The public Supabase key is constrained by row-level security in supabase-schema.sql. -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f2ff">
+  <title>OpenCatch｜香港夾公仔機社群</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./supabase-config.js" defer></script>
+  <script src="./supabase-api.js" defer></script>
+  <script src="./translations.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="page-layout">
+    <aside class="side-navigation" aria-label="功能選單" data-i18n-aria="nav.menu">
+      <a class="sidebar-brand" href="#" aria-label="OpenCatch 首頁" data-i18n-aria="brand.home">
+        <span class="brand-mark" aria-hidden="true">OC</span>
+        <span>OpenCatch</span>
+      </a>
+      <p class="eyebrow" data-i18n="sidebar.section">玩樂基地</p>
+      <nav class="side-nav-links">
+        <button class="side-nav-link active" type="button" data-view-target="search" aria-current="page">
+          <span class="side-nav-icon" aria-hidden="true">⌕</span>
+          <span data-i18n="nav.search">快速搜尋</span>
+        </button>
+        <button class="side-nav-link" type="button" data-view-target="add" aria-current="false">
+          <span class="side-nav-icon" aria-hidden="true">＋</span>
+          <span data-i18n="nav.add">新增店舖</span>
+        </button>
+        <button class="side-nav-link" type="button" data-view-target="hot">
+          <span class="side-nav-icon" aria-hidden="true">✦</span>
+          <span data-i18n="nav.hot">熱門商品</span>
+        </button>
+        <button class="side-nav-link" type="button" data-view-target="rental">
+          <span class="side-nav-icon" aria-hidden="true">▣</span>
+          <span data-i18n="nav.rental">機台租賃</span>
+        </button>
+        <button class="side-nav-link" type="button" data-view-target="maintenance">
+          <span class="side-nav-icon" aria-hidden="true">⚒</span>
+          <span data-i18n="nav.maintenance">機台支援／維修</span>
+        </button>
+        <button class="side-nav-link" type="button" data-view-target="trading">
+          <span class="side-nav-icon" aria-hidden="true">⇄</span>
+          <span data-i18n="nav.trading">商品交易</span>
+        </button>
+        <button class="side-nav-link" type="button" data-view-target="advertising">
+          <span class="side-nav-icon" aria-hidden="true">↗</span>
+          <span data-i18n="nav.advertising">刊登廣告</span>
+        </button>
+      </nav>
+      <p class="sidebar-note" data-i18n="sidebar.note">香港夾公仔機同好交流站</p>
+    </aside>
+
+    <main class="app-shell">
+      <header class="site-header">
+        <div>
+          <p class="eyebrow" data-i18n="sidebar.note">香港夾公仔機同好交流站</p>
+          <h1>OpenCatch <span aria-hidden="true">✦</span></h1>
+        </div>
+        <div class="header-tools">
+          <p class="header-note" data-i18n="header.note">搵好店・追新品・玩得潮</p>
+          <button class="language-toggle" id="language-toggle" type="button" aria-label="切換至英文">English</button>
+        </div>
+      </header>
+
+      <section class="app-view" id="view-search" aria-labelledby="search-title">
+        <div class="view-heading">
+          <p class="eyebrow" data-i18n="search.eyebrow">店舖搜尋</p>
+          <h2 id="search-title"><span data-i18n="search.title">快速搜尋</span> <span aria-hidden="true">🔎</span></h2>
+          <p data-i18n="search.description">搜尋店舖、人氣商品、營業時間、電子支付同機台數量。</p>
+        </div>
+
+        <section class="data-panel" data-store-panel="shops" aria-label="店舖資料檔案" data-i18n-aria="panel.shop.aria">
+          <div class="data-copy">
+            <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
+            <div>
+              <strong data-store-title data-i18n="store.shop.title">尚未連接 shops.json</strong>
+              <p data-store-description data-i18n="store.shop.description">開啟店舖資料檔後即可搜尋；新增店舖會儲存至已連接的檔案。</p>
+            </div>
+          </div>
+          <div class="data-actions">
+            <button class="button button-secondary" type="button" data-store-open="shops" data-i18n="store.shop.open">開啟店舖資料</button>
+            <button class="button button-quiet" type="button" data-store-download="shops" data-i18n="store.download">下載副本</button>
+          </div>
+          <input data-store-input="shops" type="file" accept=".json,application/json" hidden>
+        </section>
+
+        <section class="data-panel compact-data-panel" data-store-panel="reactions" aria-label="喜歡及不喜歡投票資料" data-i18n-aria="panel.reaction.aria">
+          <div class="data-copy">
+            <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
+            <div>
+              <strong data-store-title data-i18n="store.reaction.title">投票資料尚未連接</strong>
+              <p data-store-description data-i18n="store.reaction.description">喜歡及不喜歡票數會另外儲存至 reactions.json。</p>
+            </div>
+          </div>
+          <div class="data-actions">
+            <button class="button button-quiet" type="button" data-store-open="reactions" data-i18n="store.reaction.open">開啟投票資料</button>
+            <button class="button button-quiet" type="button" data-store-download="reactions" data-i18n="store.download">下載副本</button>
+          </div>
+          <input data-store-input="reactions" type="file" accept=".json,application/json" hidden>
+          <p class="form-status reaction-status" data-reaction-status role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="directory-panel" aria-labelledby="directory-title">
+          <div class="directory-heading">
+            <div>
+              <p class="eyebrow" data-i18n="directory.eyebrow">店舖目錄</p>
+              <h3 id="directory-title" data-i18n="directory.title">搵間好店出發</h3>
+            </div>
+            <p class="result-count" id="result-count" aria-live="polite">0 間店舖</p>
+          </div>
+
+          <div class="filters panel" role="search" aria-label="店舖搜尋條件" data-i18n-aria="search.filters.aria">
+            <label class="field search-field" for="search-query">
+              <span class="visually-hidden" data-i18n="search.query.label">搜尋店舖名稱、地址或商品</span>
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input id="search-query" type="search" placeholder="輸入店舖、地區或商品名稱" data-i18n-placeholder="search.query.placeholder">
+            </label>
+            <div class="filter-row">
+              <label class="field" for="filter-open">
+                <span data-i18n="filter.hours">24 小時營業</span>
+                <select id="filter-open">
+                  <option value="any" data-i18n="filter.any">不限</option>
+                  <option value="yes" data-i18n="filter.yes">是</option>
+                  <option value="no" data-i18n="filter.no">否</option>
+                </select>
+              </label>
+              <label class="field" for="filter-payment">
+                <span data-i18n="filter.payment">電子支付</span>
+                <select id="filter-payment">
+                  <option value="any" data-i18n="filter.any">不限</option>
+                  <option value="yes" data-i18n="filter.accept">接受</option>
+                  <option value="no" data-i18n="filter.no">不接受</option>
+                </select>
+              </label>
+              <label class="field" for="filter-machines">
+                <span data-i18n="filter.machines">機台數量</span>
+                <select id="filter-machines">
+                  <option value="any" data-i18n="filter.any">不限</option>
+                </select>
+              </label>
+              <label class="field" for="filter-tag">
+                <span data-i18n="filter.tag">店舖標籤</span>
+                <select id="filter-tag">
+                  <option value="any" data-i18n="filter.any">不限</option>
+                  <option value="人氣商品" data-i18n="tag.popular">人氣商品</option>
+                  <option value="特別商品" data-i18n="tag.special">特別商品</option>
+                  <option value="限時優惠" data-i18n="tag.discount">限時優惠</option>
+                </select>
+              </label>
+            </div>
+            <button class="clear-filters" id="clear-filters" type="button" data-i18n="filters.clear">清除搜尋條件</button>
+          </div>
+
+          <div class="shop-list" id="shop-list" aria-live="polite"></div>
+          <div class="empty-state" id="empty-state">
+            <span class="empty-art" aria-hidden="true">✦</span>
+            <h4 id="empty-title" data-i18n="empty.shop.title">尚未載入店舖資料</h4>
+            <p id="empty-copy" data-i18n="empty.shop.copy">開啟 shops.json 載入店舖，開始搜尋。</p>
+          </div>
+        </section>
+      </section>
+
+      <section class="app-view" id="view-add" aria-labelledby="add-title" hidden>
+        <div class="view-heading">
+          <p class="eyebrow" data-i18n="add.eyebrow">分享你的店舖</p>
+          <h2 id="add-title"><span data-i18n="add.title">新增店舖</span> <span aria-hidden="true">📍</span></h2>
+          <p data-i18n="add.description">分享店舖位置、機台資料、相片同最新優惠。</p>
+        </div>
+
+        <section class="form-panel panel" aria-label="新增店舖資料" data-i18n-aria="add.form.aria">
+          <form id="shop-form">
+            <label class="field" for="shop-name">
+              <span data-i18n="field.shopName">店舖名稱</span>
+              <input id="shop-name" name="name" type="text" maxlength="120" placeholder="例如：夾夾樂" data-i18n-placeholder="field.shopName.placeholder" required>
+            </label>
+
+            <label class="field" for="shop-address">
+              <span data-i18n="field.address">地址</span>
+              <input id="shop-address" name="address" type="text" maxlength="240" placeholder="街道、商場及地區" data-i18n-placeholder="field.address.placeholder" required>
+            </label>
+
+            <div class="field-row">
+              <label class="field" for="open-24">
+                <span data-i18n="field.hours">是否 24 小時營業</span>
+                <select id="open-24" name="open24Hours" required>
+                  <option value="" selected disabled data-i18n="field.choose">請選擇</option>
+                  <option value="yes" data-i18n="filter.yes">是</option>
+                  <option value="no" data-i18n="filter.no">否</option>
+                </select>
+              </label>
+              <label class="field" for="machine-count">
+                <span data-i18n="field.machines">夾公仔機數量</span>
+                <select id="machine-count" name="machineCount" required>
+                  <option value="" selected disabled data-i18n="field.machines.placeholder">請選擇 1 至 100 部</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field" for="shop-products">
+              <span data-i18n="field.products">機台內的商品</span>
+              <textarea id="shop-products" name="products" rows="3" maxlength="1000" placeholder="例如：公仔、毛公仔、鎖匙扣" data-i18n-placeholder="field.products.placeholder" required></textarea>
+            </label>
+
+            <fieldset class="tag-fieldset">
+              <legend data-i18n="field.shopTags">店舖標籤</legend>
+              <div class="tag-choices">
+                <label><input type="checkbox" name="shopTags" value="人氣商品"><span data-i18n="tag.popular">人氣商品</span></label>
+                <label><input type="checkbox" name="shopTags" value="特別商品"><span data-i18n="tag.special">特別商品</span></label>
+                <label><input type="checkbox" name="shopTags" value="限時優惠"><span data-i18n="tag.discount">限時優惠</span></label>
+              </div>
+              <label class="field" for="custom-tags">
+                <span data-i18n="field.customTags">自訂標籤（以逗號分隔）</span>
+                <input id="custom-tags" type="text" maxlength="160" placeholder="例如：新機到店, 景品" data-i18n-placeholder="field.customTags.placeholder">
+              </label>
+            </fieldset>
+
+            <label class="field" for="shop-photos">
+              <span data-i18n="field.photos">店舖相片（JPG）</span>
+              <input id="shop-photos" name="photos" type="file" accept=".jpg,.jpeg,image/jpeg" multiple>
+              <small data-i18n="field.photos.help">最多 3 張，每張不超過 2 MB；雲端模式儲存在 PostgreSQL，JSON 模式會嵌入 shops.json。</small>
+            </label>
+            <div class="photo-preview" id="photo-preview" aria-live="polite"></div>
+
+            <label class="field" for="electronic-payment">
+              <span data-i18n="field.payment">是否接受電子支付</span>
+              <select id="electronic-payment" name="electronicPayment" required>
+                <option value="" selected disabled data-i18n="field.choose">請選擇</option>
+                <option value="yes" data-i18n="filter.yes">是</option>
+                <option value="no" data-i18n="filter.no">否</option>
+              </select>
+            </label>
+
+            <button class="button button-primary submit-button" type="submit" data-i18n="form.shop.submit">儲存店舖資料</button>
+            <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
+          </form>
+          <p class="form-footnote" data-i18n="form.shop.footnote">Supabase 雲端模式會直接儲存至線上資料庫。未設定 Supabase 時，可在「快速搜尋」開啟 shops.json 使用本機 JSON 模式。</p>
+        </section>
+      </section>
+
+      <section class="app-view" id="view-hot" aria-labelledby="hot-title" hidden>
+        <div class="view-heading">
+          <p class="eyebrow" data-i18n="hot.eyebrow">人氣商品探索</p>
+          <h2 id="hot-title"><span data-i18n="hot.title">熱門商品</span> <span aria-hidden="true">🔥</span></h2>
+          <p data-i18n="hot.description">以「人氣商品」、「特別商品」及「限時優惠」標籤尋找店舖好物。</p>
+        </div>
+
+        <div class="data-panel compact-data-panel" data-store-panel="reactions" aria-label="喜歡及不喜歡投票資料" data-i18n-aria="panel.reaction.aria">
+          <div class="data-copy">
+            <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
+            <div>
+              <strong data-store-title data-i18n="store.reaction.title">投票資料尚未連接</strong>
+              <p data-store-description data-i18n="store.reaction.description">喜歡及不喜歡票數會另外儲存至 reactions.json。</p>
+            </div>
+          </div>
+          <div class="data-actions">
+            <button class="button button-quiet" type="button" data-store-open="reactions" data-i18n="store.reaction.open">開啟投票資料</button>
+            <button class="button button-quiet" type="button" data-store-download="reactions" data-i18n="store.download">下載副本</button>
+          </div>
+          <input data-store-input="reactions" type="file" accept=".json,application/json" hidden>
+          <p class="form-status reaction-status" data-reaction-status role="status" aria-live="polite"></p>
+        </div>
+
+        <section class="directory-panel" aria-label="熱門商品搜尋">
+          <div class="filters panel hot-filters">
+            <label class="field search-field" for="hot-query">
+              <span class="visually-hidden" data-i18n="hot.search.label">搜尋熱門商品</span>
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input id="hot-query" type="search" placeholder="搜尋商品或店舖" data-i18n-placeholder="hot.search.placeholder">
+            </label>
+            <label class="field" for="hot-tag-filter">
+              <span data-i18n="hot.filter.label">商品標籤</span>
+              <select id="hot-tag-filter">
+                <option value="any" data-i18n="filter.hotTags">全部熱門標籤</option>
+                <option value="人氣商品" data-i18n="tag.popular">人氣商品</option>
+                <option value="特別商品" data-i18n="tag.special">特別商品</option>
+                <option value="限時優惠" data-i18n="tag.discount">限時優惠</option>
+              </select>
+            </label>
+          </div>
+          <div class="shop-list" id="hot-list" aria-live="polite"></div>
+          <div class="empty-state" id="hot-empty">
+            <span class="empty-art" aria-hidden="true">🔥</span>
+            <h3 id="hot-empty-title" data-i18n="empty.hot.title">暫時未有熱門商品</h3>
+            <p id="hot-empty-copy" data-i18n="empty.hot.copy">店舖加入人氣、特別商品或優惠標籤後，會在此顯示。</p>
+          </div>
+        </section>
+      </section>
+
+      <section class="app-view" id="view-rental" aria-labelledby="rental-title" hidden>
+        <section class="module-panel panel">
+          <span class="module-icon" aria-hidden="true">▣</span>
+          <p class="eyebrow" data-i18n="rental.eyebrow">服務專區</p>
+          <h2 id="rental-title" data-i18n="rental.title">機台租賃</h2>
+          <p data-i18n="rental.copy">機台租賃功能正在籌備中，稍後會在此提供租賃資訊。</p>
+        </section>
+      </section>
+
+      <section class="app-view" id="view-maintenance" aria-labelledby="maintenance-title" hidden>
+        <div class="view-heading">
+          <p class="eyebrow" data-i18n="maintenance.eyebrow">維修支援</p>
+          <h2 id="maintenance-title"><span data-i18n="maintenance.title">機台支援／維修</span> <span aria-hidden="true">🛠️</span></h2>
+          <p data-i18n="maintenance.copy">搵維修服務商，或者刊登你的機台支援需求。</p>
+        </div>
+
+        <section class="data-panel compact-data-panel" data-store-panel="maintenance" aria-label="機台支援及維修資料檔案" data-i18n-aria="panel.maintenance.aria">
+          <div class="data-copy">
+            <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
+            <div>
+              <strong data-store-title data-i18n="store.maintenance.title">尚未連接 maintenance.json</strong>
+              <p data-store-description data-i18n="store.maintenance.description">服務商資料及維修需求會儲存在同一個 JSON 檔案。</p>
+            </div>
+          </div>
+          <div class="data-actions">
+            <button class="button button-secondary" type="button" data-store-open="maintenance" data-i18n="store.maintenance.open">開啟維修資料</button>
+            <button class="button button-quiet" type="button" data-store-download="maintenance" data-i18n="store.download">下載副本</button>
+          </div>
+          <input data-store-input="maintenance" type="file" accept=".json,application/json" hidden>
+        </section>
+
+        <div class="section-tabs" role="tablist" aria-label="機台支援及維修選項" data-i18n-aria="maintenance.tabs.aria">
+          <button class="section-tab active" type="button" role="tab" aria-selected="true" data-maintenance-tab="find" data-i18n="maintenance.tab.find">搜尋服務商</button>
+          <button class="section-tab" type="button" role="tab" aria-selected="false" data-maintenance-tab="request" data-i18n="maintenance.tab.request">刊登維修需求</button>
+          <button class="section-tab" type="button" role="tab" aria-selected="false" data-maintenance-tab="provider" data-i18n="maintenance.tab.provider">登記服務商</button>
+        </div>
+
+        <section class="maintenance-panel" data-maintenance-panel="find">
+          <div class="filters panel">
+            <label class="field search-field" for="provider-query">
+              <span class="visually-hidden" data-i18n="provider.search.label">搜尋維修服務</span>
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input id="provider-query" type="search" placeholder="搜尋服務商、服務或地區" data-i18n-placeholder="provider.search.placeholder">
+            </label>
+          </div>
+          <div class="shop-list" id="provider-list" aria-live="polite"></div>
+          <div class="empty-state" id="provider-empty">
+            <span class="empty-art" aria-hidden="true">🛠️</span>
+            <h3 data-i18n="empty.provider.title">尚未有服務商資料</h3>
+            <p data-i18n="empty.provider.copy">你可以先登記服務商，資料儲存後便會出現在搜尋結果。</p>
+          </div>
+        </section>
+
+        <section class="maintenance-panel panel form-panel" data-maintenance-panel="request" hidden>
+          <h3 data-i18n="request.title">刊登機台支援需求</h3>
+          <form id="maintenance-request-form">
+            <label class="field" for="request-title">
+              <span data-i18n="request.field.title">需求標題</span>
+              <input id="request-title" name="title" type="text" maxlength="120" placeholder="例如：夾爪故障，需要維修" data-i18n-placeholder="request.field.title.placeholder" required>
+            </label>
+            <label class="field" for="request-location">
+              <span data-i18n="request.field.location">地區／地址</span>
+              <input id="request-location" name="location" type="text" maxlength="180" placeholder="例如：觀塘" data-i18n-placeholder="request.field.location.placeholder" required>
+            </label>
+            <label class="field" for="request-description">
+              <span data-i18n="request.field.description">問題描述</span>
+              <textarea id="request-description" name="description" rows="3" maxlength="1000" placeholder="簡單描述機台型號及需要的支援" data-i18n-placeholder="request.field.description.placeholder" required></textarea>
+            </label>
+            <label class="field" for="request-contact">
+              <span data-i18n="field.contact">聯絡方法</span>
+              <input id="request-contact" name="contact" type="text" maxlength="160" placeholder="電話、電郵或社交平台" data-i18n-placeholder="field.contact.placeholder" required>
+            </label>
+            <button class="button button-primary" type="submit" data-i18n="request.submit">提交維修需求</button>
+          </form>
+          <section class="submission-list-section" aria-labelledby="maintenance-request-list-title">
+            <h4 id="maintenance-request-list-title" data-i18n="request.list.title">已刊登維修需求</h4>
+            <div class="shop-list" id="maintenance-request-list" aria-live="polite"></div>
+            <p class="empty-copy" id="maintenance-request-empty" data-i18n="request.list.empty">尚未有維修需求。</p>
+          </section>
+        </section>
+
+        <section class="maintenance-panel panel form-panel" data-maintenance-panel="provider" hidden>
+          <h3 data-i18n="provider.form.title">登記維修服務商</h3>
+          <form id="maintenance-provider-form">
+            <label class="field" for="provider-name">
+              <span data-i18n="provider.field.name">服務商／公司名稱</span>
+              <input id="provider-name" name="name" type="text" maxlength="120" required>
+            </label>
+            <label class="field" for="provider-services">
+              <span data-i18n="provider.field.services">提供服務</span>
+              <textarea id="provider-services" name="services" rows="2" maxlength="600" placeholder="例如：夾爪維修、機台保養、零件更換" data-i18n-placeholder="provider.field.services.placeholder" required></textarea>
+            </label>
+            <label class="field" for="provider-area">
+              <span data-i18n="provider.field.area">服務地區</span>
+              <input id="provider-area" name="serviceArea" type="text" maxlength="180" placeholder="例如：全港、九龍區" data-i18n-placeholder="provider.field.area.placeholder" required>
+            </label>
+            <label class="field" for="provider-contact">
+              <span data-i18n="field.contact">聯絡方法</span>
+              <input id="provider-contact" name="contact" type="text" maxlength="160" required>
+            </label>
+            <button class="button button-primary" type="submit" data-i18n="provider.submit">登記服務商</button>
+          </form>
+        </section>
+        <p class="form-status" id="maintenance-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="app-view" id="view-trading" aria-labelledby="trading-title" hidden>
+        <section class="module-panel panel">
+          <span class="module-icon" aria-hidden="true">⇄</span>
+          <p class="eyebrow" data-i18n="trading.eyebrow">交流專區</p>
+          <h2 id="trading-title" data-i18n="trading.title">商品交易</h2>
+          <p data-i18n="trading.copy">商品交易功能正在籌備中，稍後會在此提供商品交流資訊。</p>
+        </section>
+      </section>
+
+      <section class="app-view" id="view-advertising" aria-labelledby="advertising-title" hidden>
+        <div class="view-heading">
+          <p class="eyebrow" data-i18n="advertising.eyebrow">推廣你的店舖</p>
+          <h2 id="advertising-title"><span data-i18n="advertising.title">店舖／機台廣告</span> <span aria-hidden="true">📣</span></h2>
+          <p data-i18n="advertising.copy">提交店舖或機台廣告申請，審核通過後再安排刊登。</p>
+        </div>
+
+        <section class="data-panel compact-data-panel" data-store-panel="advertisements" aria-label="廣告申請資料檔案" data-i18n-aria="panel.advertisement.aria">
+          <div class="data-copy">
+            <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
+            <div>
+              <strong data-store-title data-i18n="store.advertisement.title">尚未連接 advertisements.json</strong>
+              <p data-store-description data-i18n="store.advertisement.description">廣告申請會儲存在 advertisements.json，狀態為待審核。</p>
+            </div>
+          </div>
+          <div class="data-actions">
+            <button class="button button-secondary" type="button" data-store-open="advertisements" data-i18n="store.advertisement.open">開啟廣告資料</button>
+            <button class="button button-quiet" type="button" data-store-download="advertisements" data-i18n="store.download">下載副本</button>
+          </div>
+          <input data-store-input="advertisements" type="file" accept=".json,application/json" hidden>
+        </section>
+
+        <section class="form-panel panel">
+          <form id="advertisement-form">
+            <label class="field" for="advertisement-type">
+              <span data-i18n="ad.field.type">廣告類別</span>
+              <select id="advertisement-type" name="type" required>
+                <option value="" selected disabled data-i18n="field.choose">請選擇</option>
+                <option value="shop" data-i18n="ad.type.shop">店舖</option>
+                <option value="machine" data-i18n="ad.type.machine">夾公仔機</option>
+              </select>
+            </label>
+            <label class="field" for="advertisement-title">
+              <span data-i18n="field.adTitle">廣告標題</span>
+              <input id="advertisement-title" name="title" type="text" maxlength="120" placeholder="例如：新店開幕優惠" data-i18n-placeholder="field.adTitle.placeholder" required>
+            </label>
+            <label class="field" for="advertisement-description">
+              <span data-i18n="field.adDescription">廣告內容</span>
+              <textarea id="advertisement-description" name="description" rows="4" maxlength="1200" placeholder="介紹你的店舖或機台特色" data-i18n-placeholder="field.adDescription.placeholder" required></textarea>
+            </label>
+            <label class="field" for="advertisement-contact">
+              <span data-i18n="field.contact">聯絡方法</span>
+              <input id="advertisement-contact" name="contact" type="text" maxlength="160" placeholder="電話、電郵或社交平台" data-i18n-placeholder="field.contact.placeholder" required>
+            </label>
+            <button class="button button-primary" type="submit" data-i18n="ad.submit">提交廣告審核</button>
+            <p class="form-status" id="advertisement-status" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <section class="submission-list-section" aria-labelledby="advertisement-submissions-title">
+          <h3 id="advertisement-submissions-title" data-i18n="ad.submissions.title">已提交的申請</h3>
+          <div class="shop-list" id="advertisement-list" aria-live="polite"></div>
+          <p class="empty-copy" id="advertisement-empty" data-i18n="ad.submissions.empty">尚未有廣告申請。</p>
+        </section>
+      </section>
+
+      <footer class="site-footer">
+        <span aria-hidden="true">✦</span>
+        <p data-i18n="footer.copy">本目錄由社群分享，前往店舖前請先確認資料。</p>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
