@@ -30,10 +30,11 @@ OpenCatch 是香港夾公仔機店舖指南的概念驗證版本。介面支援�
 這是響應式網站，不是需要從 App Store 或 Google Play 安裝的原生手機 App。可用 GitHub Pages 免費託管，再用手機瀏覽器開啟：
 
 1. 將專案推送到 GitHub repository。
-2. 在 GitHub repository 開啟 **Settings → Pages**。Private repository 的 Pages 可用性視你的 GitHub 方案而定；請先確認此頁面可啟用。
-3. 在 **Build and deployment** 選擇 **Deploy from a branch**，分支選 `main`、資料夾選 `/(root)`，再按 **Save**。若你把專案放在 repository 的子資料夾，請將 `index.html` 等網站檔案移到 repository 根目錄，或改用 GitHub Actions 部署。
-4. 等待 Pages 部署完成；部署頁面會顯示網站網址，通常是 `https://<github-username>.github.io/<repository-name>/`。
-5. 在手機開啟該網址。iPhone 可在 Safari 使用「分享 → 加入主畫面」；Android 可在 Chrome 選單使用「安裝應用程式」或「加到主畫面」，選項會因瀏覽器版本而異。
+2. 如果 **Settings → Pages** 顯示「Upgrade or make this repository public」，請到 **Settings → General → Danger Zone → Change repository visibility → Make public**，依提示確認。這會公開 repository 內的所有原始碼及檔案；若不希望公開，請改用支援 private repository 的其他靜態網站託管服務。
+3. 開啟 **Settings → Pages**。
+4. 在 **Build and deployment** 選擇 **Deploy from a branch**，分支選 `main`、資料夾選 `/(root)`，再按 **Save**。若你把專案放在 repository 的子資料夾，請將 `index.html` 等網站檔案移到 repository 根目錄，或改用 GitHub Actions 部署。
+5. 等待 Pages 部署完成；部署頁面會顯示網站網址，通常是 `https://<github-username>.github.io/<repository-name>/`。
+6. 在手機開啟該網址。iPhone 可在 Safari 使用「分享 → 加入主畫面」；Android 可在 Chrome 選單使用「安裝應用程式」或「加到主畫面」，選項會因瀏覽器版本而異。
 
 GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private，也不代表網站內容私密（企業方案的存取限制設定除外）。`supabase-config.js` 只應放公開 publishable/anon key，絕不可放入 `service_role` 或 secret key。公開網站亦會讓訪客使用前端提供的提交功能，請先了解本 README 的「線上資料及權限」說明。
 
