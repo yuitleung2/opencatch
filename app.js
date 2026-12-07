@@ -13,10 +13,27 @@ let shops = [];
 let reactions = [];
 let maintenance = { providers: [], requests: [] };
 let advertisements = [];
+let trades = [];
+let machineListings = [];
+let favorites = [];
+let adminShops = [];
+let currentUser = null;
+const requestedFavoritesShareToken = new URLSearchParams(window.location.search).get("favorites");
+const sharedFavoritesShareToken = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+  requestedFavoritesShareToken || ""
+) ? requestedFavoritesShareToken : null;
+let sharedFavorites = null;
+let editingShop = null;
+let profileFormDirty = false;
+let inboxMessages = [];
+let inboxRefreshInFlight = false;
+let inboxRefreshRequested = false;
+let adminData = { providers: [], requests: [], advertisements: [], machines: [] };
 const storeStatuses = new Map();
 const messageStatuses = new Map();
 const cloudConfigured = Boolean(window.OpenCatchCloud?.configured);
 let cloudReady = false;
+let navigationSpaceObserversBound = false;
 
 const shopForm = document.querySelector("#shop-form");
 const formStatus = document.querySelector("#form-status");
@@ -31,19 +48,48 @@ const hotQuery = document.querySelector("#hot-query");
 const hotTagFilter = document.querySelector("#hot-tag-filter");
 const viewButtons = [...document.querySelectorAll(".side-nav-link")];
 const appViews = [...document.querySelectorAll(".app-view")];
+const authForm = document.querySelector("#auth-form");
+const authStatus = document.querySelector("#auth-status");
+const profileForm = document.querySelector("#profile-form");
+const messageStatus = document.querySelector("#message-status");
 
-const machineCount = document.querySelector("#machine-count");
+const machineTypeCounts = [
+  document.querySelector("#machine-count-big"),
+  document.querySelector("#machine-count-standard"),
+  document.querySelector("#machine-count-mini")
+];
+for (const select of machineTypeCounts) {
+  const zeroOption = document.createElement("option");
+  zeroOption.value = "0";
+  zeroOption.textContent = "0";
+  select.append(zeroOption);
+}
 for (let count = 1; count <= 100; count += 1) {
-  const option = document.createElement("option");
-  option.value = String(count);
-  option.textContent = String(count);
-  machineCount.append(option);
+  for (const select of machineTypeCounts) {
+    const option = document.createElement("option");
+    option.value = String(count);
+    option.textContent = String(count);
+    select.append(option);
+  }
 
   const filterOption = document.createElement("option");
   filterOption.value = String(count);
   filterOption.textContent = String(count);
   filterMachines.append(filterOption);
 }
+
+function machineTypeTotal() {
+  return machineTypeCounts.reduce((total, select) => total + Number(select.value), 0);
+}
+
+function updateMachineTotal() {
+  document.querySelector("#machine-total").textContent = String(machineTypeTotal());
+}
+
+for (const select of machineTypeCounts) {
+  select.addEventListener("change", updateMachineTotal);
+}
+updateMachineTotal();
 
 function setMessage(element, message, isError) {
   messageStatuses.set(element, { message, isError });
@@ -57,6 +103,162 @@ function localizedText(message) {
 
 function msg(key, values) {
   return { key, values };
+}
+
+function updateMobileNavigationSpace() {
+  const root = document.documentElement;
+  if (!window.matchMedia("(max-width: 800px)").matches) {
+    root.style.removeProperty("--mobile-navigation-space");
+    return;
+  }
+  const navigation = document.querySelector(".side-navigation");
+  const bottom = Number.parseFloat(getComputedStyle(navigation).bottom) || 0;
+  const clearance = 16;
+  const reservedSpace = Math.ceil(navigation.getBoundingClientRect().height + bottom + clearance);
+  root.style.setProperty("--mobile-navigation-space", `${reservedSpace}px`);
+}
+
+function scrollAppToTop() {
+  if (window.matchMedia("(max-width: 800px)").matches) {
+    document.querySelector(".page-layout").scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+function updateShopFormMode() {
+  const isEditing = Boolean(editingShop);
+  const title = document.querySelector("#add-title [data-i18n]");
+  const titleKey = isEditing ? "shop.edit.title" : "add.title";
+  title.dataset.i18n = titleKey;
+  title.textContent = t(titleKey);
+  const panel = document.querySelector("#shop-submission-panel");
+  const ariaKey = isEditing ? "shop.edit.form.aria" : "add.form.aria";
+  panel.dataset.i18nAria = ariaKey;
+  panel.setAttribute("aria-label", t(ariaKey));
+  const submitButton = shopForm.querySelector('button[type="submit"]');
+  const submitKey = isEditing ? "shop.edit.submit" : "form.shop.submit";
+  submitButton.dataset.i18n = submitKey;
+  submitButton.textContent = t(submitKey);
+  document.querySelector("#shop-edit-cancel").hidden = !isEditing;
+  document.querySelector("#shop-edit-photo-note").hidden = !isEditing || !editingShop.photos?.length;
+}
+
+function beginShopEdit(shop) {
+  editingShop = shop;
+  shopForm.reset();
+  document.querySelector("#shop-name").value = shop.name;
+  document.querySelector("#shop-address").value = shop.address;
+  document.querySelector("#open-24").value = shop.open24Hours ? "yes" : "no";
+  document.querySelector("#machine-count-big").value = String(shop.bigMachineCount ?? 0);
+  document.querySelector("#machine-count-standard").value = String(shop.standardMachineCount ?? 0);
+  document.querySelector("#machine-count-mini").value = String(shop.miniMachineCount ?? 0);
+  document.querySelector("#operator-type").value = shop.operatorType || "";
+  document.querySelector("#shop-products").value = shop.products;
+  document.querySelector("#electronic-payment").value = shop.electronicPayment ? "yes" : "no";
+  document.querySelector("#facebook-account").value = shop.facebookAccount || "";
+  document.querySelector("#instagram-account").value = shop.instagramAccount || "";
+  const chargerRentalValue = shop.chargerRentalAvailable;
+  document.querySelector("#charger-rental").value = chargerRentalValue === null || chargerRentalValue === undefined
+    ? "" : chargerRentalValue ? "yes" : "no";
+  const knownTags = new Set(["人氣商品", "特別商品", "限時優惠"]);
+  const shopTags = new Set(shop.tags || []);
+  for (const checkbox of shopForm.querySelectorAll('input[name="shopTags"]')) {
+    checkbox.checked = shopTags.has(checkbox.value);
+  }
+  document.querySelector("#custom-tags").value = (shop.tags || [])
+    .filter((tag) => !knownTags.has(tag))
+    .join(", ");
+  updateMachineTotal();
+  renderPhotoPreview();
+  updateShopFormMode();
+  viewButtons.find((button) => button.dataset.viewTarget === "add").click();
+}
+
+function cancelShopEdit() {
+  editingShop = null;
+  shopForm.reset();
+  updateMachineTotal();
+  renderPhotoPreview();
+  updateShopFormMode();
+  setMessage(formStatus, "", false);
+}
+
+function updateAccessUI() {
+  const isAdmin = currentUser?.role === "admin";
+  const isViewingSharedFavorites = Boolean(sharedFavoritesShareToken);
+  document.querySelector("#account-panel").hidden = !cloudConfigured;
+  authForm.hidden = Boolean(currentUser);
+  document.querySelector("#account-details").hidden = !currentUser;
+  document.querySelector("#account-identity").textContent = currentUser
+    ? t("auth.signedIn", {
+      email: currentUser.email,
+      role: t(isAdmin ? "auth.role.admin" : "auth.role.user"),
+      profileType: t(`profile.type.${currentUser.profileType === "shop_owner"
+        ? "shopOwner"
+        : currentUser.profileType === "machine_owner" ? "machineOwner" : "regularUser"}`)
+    })
+    : "";
+  document.querySelector("#shop-submission-panel").hidden = cloudConfigured && !currentUser;
+  document.querySelector("#shop-auth-required").hidden = !cloudConfigured || Boolean(currentUser);
+  document.querySelector("#profile-workspace").hidden = !cloudConfigured || !currentUser || isViewingSharedFavorites;
+  document.querySelector("#profile-auth-required").hidden =
+    isViewingSharedFavorites || (cloudConfigured && Boolean(currentUser));
+  document.querySelector("#shared-favorites-view").hidden = !isViewingSharedFavorites;
+  document.querySelector("#favorites-share-panel").hidden = !currentUser?.favoritesPublic;
+  document.querySelector("#profile-auth-required").textContent = t(
+    cloudConfigured ? "profile.authRequired" : "profile.cloudRequired"
+  );
+  document.querySelector("#trade-submission-panel").hidden = !cloudConfigured || !currentUser;
+  if (currentUser && !profileFormDirty) {
+    document.querySelector("#profile-display-name").value = currentUser.displayName || "";
+    document.querySelector("#profile-type").value = currentUser.profileType || "regular_user";
+    document.querySelector("#profile-contact").value = currentUser.contact || "";
+    document.querySelector("#profile-show-contact").checked = currentUser.showContact;
+    document.querySelector("#profile-share-favorites").checked = currentUser.favoritesPublic;
+  }
+  document.querySelector("#machine-submission-panel").hidden = !cloudConfigured || !currentUser;
+  document.querySelector("#machine-auth-required").hidden = cloudConfigured && Boolean(currentUser);
+  document.querySelector("#machine-auth-required").textContent = t(
+    cloudConfigured ? "machines.authRequired" : "machines.cloudRequired"
+  );
+  const activeView = appViews.find((view) => !view.hidden);
+  for (const element of document.querySelectorAll("[data-admin-only]:not(.app-view)")) {
+    element.hidden = cloudConfigured ? !isAdmin : false;
+  }
+  document.querySelector('[data-view-target="admin"]').hidden = !cloudConfigured || !isAdmin;
+  if (!cloudConfigured || !isAdmin) {
+    document.querySelector("#view-admin").hidden = true;
+    document.querySelector("#view-advertising").hidden = true;
+  }
+  document.querySelector('[data-store-open="shops"]').hidden = cloudConfigured && !isAdmin;
+  if (cloudConfigured && !isAdmin) {
+    for (const panel of document.querySelectorAll('[data-maintenance-panel="request"], [data-maintenance-panel="provider"]')) {
+      panel.hidden = true;
+    }
+    if (activeView?.dataset.adminOnly !== undefined || activeView?.id === "view-admin") {
+      document.querySelector("#view-search").hidden = false;
+      for (const view of appViews) {
+        if (view.id !== "view-search") view.hidden = true;
+      }
+      for (const button of viewButtons) {
+        const active = button.dataset.viewTarget === "search";
+        button.classList.toggle("active", active);
+        if (active) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      }
+    }
+    updateMobileNavigationSpace();
+  }
+
+  if (!navigationSpaceObserversBound) {
+    window.addEventListener("resize", updateMobileNavigationSpace);
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(updateMobileNavigationSpace).observe(document.querySelector(".side-navigation"));
+    }
+    navigationSpaceObserversBound = true;
+  }
+  updateMobileNavigationSpace();
 }
 
 function setStoreStatus(storeKey, title, description, connected) {
@@ -115,6 +317,15 @@ function parseStoreData(storeKey, text) {
       Number.isInteger(shop.machineCount) &&
       shop.machineCount >= 1 &&
       shop.machineCount <= 100 &&
+      ["bigMachineCount", "standardMachineCount", "miniMachineCount"].every((key) =>
+        shop[key] === undefined || shop[key] === null ||
+        (Number.isInteger(shop[key]) && shop[key] >= 0 && shop[key] <= 100)
+      ) &&
+      (shop.operatorType === undefined || shop.operatorType === null ||
+        ["venue_operator_only", "venue_operator_and_machine_owner", "machine_owner_only"].includes(shop.operatorType)) &&
+      (shop.facebookAccount === undefined || (typeof shop.facebookAccount === "string" && shop.facebookAccount.length <= 200)) &&
+      (shop.instagramAccount === undefined || (typeof shop.instagramAccount === "string" && shop.instagramAccount.length <= 200)) &&
+      (shop.chargerRentalAvailable === undefined || shop.chargerRentalAvailable === null || typeof shop.chargerRentalAvailable === "boolean") &&
       typeof shop.products === "string" &&
       typeof shop.electronicPayment === "boolean" &&
       (shop.tags === undefined || (Array.isArray(shop.tags) && shop.tags.every((tag) => typeof tag === "string"))) &&
@@ -448,7 +659,47 @@ function translatedTag(tag) {
   return tagKeys[tag] ? t(tagKeys[tag]) : tag;
 }
 
-function renderShopCard(shop, extraClass) {
+function isFavorite(targetType, targetId) {
+  return favorites.some((favorite) =>
+    favorite.targetType === targetType && favorite.targetId === targetId
+  );
+}
+
+function createFavoriteButton(targetType, targetId, statusElement) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "button button-quiet favorite-button";
+  if (!currentUser) {
+    button.textContent = t("favorites.signInToSave");
+    button.addEventListener("click", () => {
+      viewButtons.find((navButton) => navButton.dataset.viewTarget === "profile").click();
+    });
+    return button;
+  }
+
+  const saved = isFavorite(targetType, targetId);
+  button.textContent = t(saved ? "favorites.remove" : "favorites.save");
+  button.setAttribute("aria-pressed", String(saved));
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      if (!cloudReady) throw new Error(t("status.cloudNotReady"));
+      await window.OpenCatchCloud.setFavorite(targetType, targetId, !saved);
+      favorites = saved
+        ? favorites.filter((favorite) =>
+          favorite.targetType !== targetType || favorite.targetId !== targetId
+        )
+        : [{ targetType, targetId }, ...favorites];
+      renderAll();
+    } catch (error) {
+      setMessage(statusElement, getUserFacingError(error, t("favorites.error")), true);
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
+function renderShopCard(shop, extraClass, options = {}) {
   const card = document.createElement("article");
   card.className = `shop-card ${extraClass || ""}`.trim();
 
@@ -467,6 +718,12 @@ function renderShopCard(shop, extraClass) {
 
   const title = document.createElement("h3");
   title.textContent = shop.name;
+  if (shop.status === "pending" || shop.status === "rejected") {
+    const status = document.createElement("span");
+    status.className = "tag tag-yellow";
+    status.textContent = t(shop.status === "pending" ? "shop.pending" : "shop.rejected");
+    title.append(" ", status);
+  }
 
   const address = document.createElement("p");
   address.className = "shop-address";
@@ -479,6 +736,27 @@ function renderShopCard(shop, extraClass) {
     makeTag(t("shop.machines", { count: shop.machineCount }), "tag-lime"),
     makeTag(t(shop.electronicPayment ? "shop.payment.yes" : "shop.payment.no"), "tag-muted")
   );
+  const machineTypes = [
+    ["bigMachineCount", "shop.machine.big"],
+    ["standardMachineCount", "shop.machine.standard"],
+    ["miniMachineCount", "shop.machine.mini"]
+  ];
+  for (const [property, translationKey] of machineTypes) {
+    if (Number.isInteger(shop[property])) {
+      details.append(makeTag(t(translationKey, { count: shop[property] }), "tag-purple"));
+    }
+  }
+  const operatorTranslation = {
+    venue_operator_only: "operator.venueOnly",
+    venue_operator_and_machine_owner: "operator.venueAndOwner",
+    machine_owner_only: "operator.ownerOnly"
+  };
+  if (operatorTranslation[shop.operatorType]) {
+    details.append(makeTag(t(operatorTranslation[shop.operatorType]), "tag-pink"));
+  }
+  if (shop.chargerRentalAvailable !== null && shop.chargerRentalAvailable !== undefined) {
+    details.append(makeTag(t(shop.chargerRentalAvailable ? "shop.charger.yes" : "shop.charger.no"), "tag-muted"));
+  }
   for (const tag of shop.tags) details.append(makeTag(translatedTag(tag), "tag-pink"));
 
   const products = document.createElement("p");
@@ -487,24 +765,76 @@ function renderShopCard(shop, extraClass) {
   label.textContent = t("shop.products");
   products.append(label, document.createTextNode(shop.products));
 
-  const voteGroup = document.createElement("div");
-  voteGroup.className = "vote-actions";
-  const counts = reactionCounts(shop.id);
-  const likeButton = document.createElement("button");
-  likeButton.className = "vote-button vote-like";
-  likeButton.type = "button";
-  likeButton.textContent = t("shop.like", { count: counts.likes });
-  likeButton.setAttribute("aria-label", t("shop.likeAria", { name: shop.name, count: counts.likes }));
-  likeButton.addEventListener("click", () => recordReaction(shop.id, "likes"));
-  const dislikeButton = document.createElement("button");
-  dislikeButton.className = "vote-button vote-dislike";
-  dislikeButton.type = "button";
-  dislikeButton.textContent = t("shop.dislike", { count: counts.dislikes });
-  dislikeButton.setAttribute("aria-label", t("shop.dislikeAria", { name: shop.name, count: counts.dislikes }));
-  dislikeButton.addEventListener("click", () => recordReaction(shop.id, "dislikes"));
-  voteGroup.append(likeButton, dislikeButton);
+  const socialAccounts = [];
+  if (shop.facebookAccount) socialAccounts.push(t("shop.facebook", { account: shop.facebookAccount }));
+  if (shop.instagramAccount) socialAccounts.push(t("shop.instagram", { account: shop.instagramAccount }));
+  const socialDetails = socialAccounts.map((account) => {
+    const paragraph = document.createElement("p");
+    paragraph.className = "shop-products";
+    paragraph.textContent = account;
+    return paragraph;
+  });
 
-  card.append(title, address, details, products, voteGroup);
+  card.append(title, address, details, products, ...socialDetails);
+  if (cloudConfigured && options.showFavorite !== false) {
+    const favoriteStatus = document.createElement("p");
+    favoriteStatus.className = "form-status";
+    favoriteStatus.setAttribute("role", "status");
+    card.append(createFavoriteButton("shop", shop.id, favoriteStatus), favoriteStatus);
+  }
+  if (!options.viewOnly) {
+    const voteGroup = document.createElement("div");
+    voteGroup.className = "vote-actions";
+    const counts = reactionCounts(shop.id);
+    const likeButton = document.createElement("button");
+    likeButton.className = "vote-button vote-like";
+    likeButton.type = "button";
+    likeButton.textContent = t("shop.like", { count: counts.likes });
+    likeButton.setAttribute("aria-label", t("shop.likeAria", { name: shop.name, count: counts.likes }));
+    likeButton.addEventListener("click", () => recordReaction(shop.id, "likes"));
+    const dislikeButton = document.createElement("button");
+    dislikeButton.className = "vote-button vote-dislike";
+    dislikeButton.type = "button";
+    dislikeButton.textContent = t("shop.dislike", { count: counts.dislikes });
+    dislikeButton.setAttribute("aria-label", t("shop.dislikeAria", { name: shop.name, count: counts.dislikes }));
+    dislikeButton.addEventListener("click", () => recordReaction(shop.id, "dislikes"));
+    voteGroup.append(likeButton, dislikeButton);
+    card.append(voteGroup);
+  }
+  const canEditShop = !cloudConfigured || Boolean(currentUser);
+  const canDeleteShop = !cloudConfigured
+    || currentUser?.role === "admin"
+    || Boolean(currentUser && currentUser.id === shop.submittedBy);
+  if (!options.viewOnly && (canEditShop || canDeleteShop)) {
+    const actions = document.createElement("div");
+    actions.className = "shop-form-actions";
+    if (canEditShop) {
+      actions.append(createActionButton("shop.edit.button", () => beginShopEdit(shop), "button button-secondary"));
+    }
+    if (canDeleteShop) actions.append(createActionButton("shop.delete.button", async () => {
+      if (!window.confirm(t("shop.delete.confirm"))) return;
+      try {
+        if (cloudConfigured) {
+          if (!cloudReady) throw new Error(t("status.cloudNotReady"));
+          await window.OpenCatchCloud.deleteShop(shop.id);
+          await refreshCloudData();
+        } else {
+          const updatedShops = shops.filter((existing) => existing.id !== shop.id);
+          await saveStore("shops", { version: 1, shops: updatedShops });
+          shops = updatedShops;
+          renderAll();
+        }
+        setMessage(document.querySelector("#shop-action-status"), msg("shop.delete.done"), false);
+      } catch (error) {
+        setMessage(
+          document.querySelector("#shop-action-status"),
+          getUserFacingError(error, t("error.shopSave")),
+          true
+        );
+      }
+    }, "button button-secondary"));
+    card.append(actions);
+  }
   return card;
 }
 
@@ -639,12 +969,495 @@ function renderAdvertisements() {
   empty.hidden = advertisements.length > 0;
 }
 
+function createActionButton(labelKey, handler, className) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = className || "button button-secondary";
+  button.textContent = t(labelKey);
+  button.addEventListener("click", handler);
+  return button;
+}
+
+function profileTypeKey(profileType) {
+  if (profileType === "shop_owner") return "profile.type.shopOwner";
+  if (profileType === "machine_owner") return "profile.type.machineOwner";
+  return "profile.type.regularUser";
+}
+
+function messageComposer(listing, recipientId, placeholderKey) {
+  const form = document.createElement("form");
+  form.className = "message-composer";
+  const label = document.createElement("label");
+  label.className = "field";
+  const text = document.createElement("span");
+  text.textContent = t("messages.field");
+  const input = document.createElement("textarea");
+  input.rows = 3;
+  input.maxLength = 1000;
+  input.required = true;
+  input.placeholder = t(placeholderKey);
+  label.append(text, input);
+  const submit = document.createElement("button");
+  submit.type = "submit";
+  submit.className = "button button-primary";
+  submit.textContent = t("messages.send");
+  const status = document.createElement("p");
+  status.className = "form-status";
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  form.append(label, submit, status);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!input.value.trim()) {
+      input.focus();
+      return;
+    }
+    submit.disabled = true;
+    try {
+      if (!cloudReady || !currentUser) throw new Error(t("messages.sendError"));
+      await window.OpenCatchCloud.sendMessage(listing.id, recipientId, input.value.trim());
+      input.value = "";
+      setMessage(status, msg("messages.sent"), false);
+      await refreshInbox();
+    } catch (error) {
+      setMessage(status, getUserFacingError(error, t("messages.sendError")), true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return form;
+}
+
+function renderTradeCard(trade) {
+  const card = document.createElement("article");
+  card.className = "shop-card inventory-card";
+  if (trade.photos?.[0]?.dataUrl) {
+    const photo = document.createElement("img");
+    photo.className = "trade-photo";
+    photo.src = trade.photos[0].dataUrl;
+    photo.alt = trade.title;
+    photo.loading = "lazy";
+    card.append(photo);
+  }
+  const title = document.createElement("h3");
+  title.textContent = trade.title;
+  const description = document.createElement("p");
+  description.className = "shop-products";
+  description.textContent = trade.description;
+  const modeName = trade.listingMode === "sale"
+    ? t("trade.mode.sale")
+    : trade.listingMode === "trade" ? t("trade.mode.trade") : t("trade.mode.saleTrade");
+  const mode = document.createElement("p");
+  mode.className = "inventory-meta";
+  mode.textContent = t("trade.mode.label", { mode: modeName });
+  const seller = document.createElement("p");
+  seller.className = "inventory-meta";
+  seller.textContent = t("trade.seller", {
+    name: trade.sellerName || t("trade.sellerUnknown"),
+    type: t(profileTypeKey(trade.sellerProfileType))
+  });
+  card.append(title, mode, seller, description);
+
+  if (trade.price !== null && trade.price !== undefined) {
+    const price = document.createElement("p");
+    price.className = "inventory-price";
+    price.textContent = t("trade.price", {
+      price: new Intl.NumberFormat("en-HK", { maximumFractionDigits: 2 }).format(trade.price)
+    });
+    card.append(price);
+  } else if (trade.listingMode !== "trade") {
+    const price = document.createElement("p");
+    price.className = "inventory-meta";
+    price.textContent = t("trade.priceOffers");
+    card.append(price);
+  }
+
+  if (trade.wantedItem) {
+    const wanted = document.createElement("p");
+    wanted.className = "shop-products";
+    wanted.textContent = t("trade.wanted", { item: trade.wantedItem });
+    card.append(wanted);
+  }
+  const publicContact = trade.sellerContact || trade.contact;
+  if (publicContact) {
+    const contact = document.createElement("p");
+    contact.className = "inventory-contact";
+    contact.textContent = t("trade.contact", { contact: publicContact });
+    card.append(contact);
+  }
+
+  if (currentUser && (currentUser.id === trade.createdBy || currentUser.role === "admin")) {
+    card.append(createActionButton("trade.delete", async () => {
+      if (!window.confirm(t("trade.deleteConfirm"))) return;
+      try {
+        await window.OpenCatchCloud.deleteTradeListing(trade.id);
+        trades = trades.filter((item) => item.id !== trade.id);
+        renderAll();
+      } catch (error) {
+        setMessage(document.querySelector("#trade-status"), error.message, true);
+      }
+    }));
+  } else if (currentUser) {
+    const composeButton = createActionButton("messages.compose", () => {
+      openMessageTarget = openMessageTarget === trade.id ? null : trade.id;
+      renderAll();
+    });
+    card.append(composeButton);
+    if (openMessageTarget === trade.id) {
+      card.append(messageComposer(trade, trade.createdBy, "messages.replyPlaceholder"));
+    }
+  } else {
+    card.append(createActionButton("messages.signIn", () => {
+      document.querySelector("#account-panel").scrollIntoView({ behavior: "smooth", block: "center" });
+      document.querySelector("#auth-email").focus({ preventScroll: true });
+    }));
+  }
+  return card;
+}
+
+let openMessageTarget = null;
+let openReplyMessageId = null;
+
+function renderTradeListings() {
+  const activeTrades = trades.filter((trade) => trade.status === "active");
+  document.querySelector("#trade-list").replaceChildren(...activeTrades.map(renderTradeCard));
+  document.querySelector("#trade-empty").hidden = activeTrades.length > 0;
+  renderMyInventory();
+}
+
+function renderMyInventory() {
+  const list = document.querySelector("#my-inventory-list");
+  const ownTrades = currentUser ? trades.filter((trade) => trade.createdBy === currentUser.id) : [];
+  list.replaceChildren(...ownTrades.map(renderTradeCard));
+  document.querySelector("#my-inventory-empty").hidden = ownTrades.length > 0;
+}
+
+function renderInbox() {
+  const list = document.querySelector("#message-inbox-list");
+  const incomingUnread = inboxMessages.filter((message) =>
+    currentUser && message.recipientId === currentUser.id && !message.readAt
+  ).length;
+  const badge = document.querySelector("#message-badge");
+  badge.hidden = incomingUnread === 0;
+  badge.textContent = incomingUnread > 99 ? "99+" : String(incomingUnread);
+  badge.setAttribute("aria-label", t("messages.unreadCount", { count: incomingUnread }));
+  const count = document.querySelector("#inbox-unread-count");
+  count.hidden = incomingUnread === 0;
+  count.textContent = t("messages.unreadCount", { count: incomingUnread });
+
+  list.replaceChildren(...inboxMessages.map((message) => {
+    const incoming = message.recipientId === currentUser?.id;
+    const card = document.createElement("article");
+    card.className = `request-card message-card${incoming && !message.readAt ? " message-unread" : ""}`;
+    const heading = document.createElement("h4");
+    heading.textContent = t(incoming ? "messages.incoming" : "messages.outgoing", {
+      name: incoming
+        ? message.senderName || t("trade.sellerUnknown")
+        : message.recipientName || t("trade.sellerUnknown")
+    });
+    const item = document.createElement("p");
+    item.className = "inventory-meta";
+    item.textContent = t("messages.about", { title: message.listingTitle || "" });
+    const body = document.createElement("p");
+    body.className = "message-body";
+    body.textContent = message.body;
+    const date = document.createElement("time");
+    date.className = "message-date";
+    date.dateTime = message.createdAt;
+    date.textContent = new Date(message.createdAt).toLocaleString();
+    card.append(heading, item, body, date);
+    if (incoming && !message.readAt) {
+      card.append(createActionButton("messages.markRead", async () => {
+        try {
+          await window.OpenCatchCloud.markMessageRead(message.id);
+          inboxMessages = inboxMessages.map((itemMessage) =>
+            itemMessage.id === message.id
+              ? { ...itemMessage, readAt: new Date().toISOString() }
+              : itemMessage
+          );
+          renderInbox();
+          setMessage(messageStatus, "", false);
+        } catch (error) {
+          setMessage(messageStatus, getUserFacingError(error, t("messages.readError")), true);
+        }
+      }));
+    }
+    if (incoming) {
+      card.append(createActionButton("messages.reply", () => {
+        openReplyMessageId = openReplyMessageId === message.id ? null : message.id;
+        renderInbox();
+      }));
+      if (openReplyMessageId === message.id) {
+        card.append(messageComposer(
+          { id: message.listingId },
+          message.senderId,
+          "messages.replyPlaceholder"
+        ));
+      }
+    }
+    return card;
+  }));
+  document.querySelector("#message-empty").hidden = inboxMessages.length > 0;
+}
+
+async function refreshInbox() {
+  if (!cloudConfigured || !currentUser) {
+    inboxMessages = [];
+    renderInbox();
+    return;
+  }
+  if (inboxRefreshInFlight) {
+    inboxRefreshRequested = true;
+    return;
+  }
+  inboxRefreshInFlight = true;
+  const requestedUserId = currentUser.id;
+  try {
+    const messages = await window.OpenCatchCloud.loadMessages();
+    if (currentUser?.id === requestedUserId) {
+      inboxMessages = messages;
+      renderInbox();
+      setMessage(messageStatus, "", false);
+    }
+  } catch (error) {
+    if (currentUser?.id === requestedUserId) {
+      setMessage(messageStatus, getUserFacingError(error, t("messages.loadError")), true);
+    }
+  } finally {
+    inboxRefreshInFlight = false;
+    if (inboxRefreshRequested) {
+      inboxRefreshRequested = false;
+      if (currentUser) refreshInbox();
+    }
+  }
+}
+
+function renderMachineListings() {
+  const list = document.querySelector("#machine-list");
+  const visibleListings = machineListings.filter((machine) =>
+    machine.status === "approved" || machine.submittedBy === currentUser?.id
+  );
+  list.replaceChildren(...visibleListings.map((machine) => {
+    const card = document.createElement("article");
+    card.className = "shop-card";
+    const title = document.createElement("h3");
+    title.textContent = machine.name;
+    if (machine.status !== "approved") {
+      const status = document.createElement("span");
+      status.className = "tag tag-yellow";
+      status.textContent = t(`machines.status.${machine.status}`);
+      title.append(" ", status);
+    }
+    const type = document.createElement("p");
+    type.className = "shop-products";
+    type.textContent = t(`machines.type.${machine.machineType}`);
+    const location = document.createElement("p");
+    location.className = "shop-address";
+    location.textContent = machine.location;
+    const products = document.createElement("p");
+    products.className = "shop-products";
+    products.textContent = t("machines.products", { products: machine.products });
+    const contact = document.createElement("p");
+    contact.className = "shop-products";
+    contact.textContent = t("machines.contact", { contact: machine.contact });
+    card.append(title, type, location, products, contact);
+    if (cloudConfigured) {
+      const favoriteStatus = document.createElement("p");
+      favoriteStatus.className = "form-status";
+      favoriteStatus.setAttribute("role", "status");
+      card.append(createFavoriteButton("machine", machine.id, favoriteStatus), favoriteStatus);
+    }
+    if (currentUser && (currentUser.id === machine.submittedBy || currentUser.role === "admin")) {
+      card.append(createActionButton("machines.delete", async () => {
+        if (!window.confirm(t("machines.deleteConfirm"))) return;
+        try {
+          await window.OpenCatchCloud.deleteMachineListing(machine.id);
+          await refreshCloudData();
+        } catch (error) {
+          setMessage(document.querySelector("#machine-status"), error.message, true);
+        }
+      }));
+    }
+    return card;
+  }));
+  document.querySelector("#machine-empty").hidden = visibleListings.length > 0;
+}
+
+function favoriteCards(records, viewOnly) {
+  return records.flatMap((favorite) => {
+    if (favorite.targetType === "shop") {
+      const shop = shops.find((item) =>
+        item.id === favorite.targetId && (!viewOnly || item.status === "approved")
+      );
+      return shop ? [renderShopCard(shop, "", { viewOnly: true, showFavorite: !viewOnly })] : [];
+    }
+    const machine = machineListings.find((item) =>
+      item.id === favorite.targetId && (
+        item.status === "approved" || (!viewOnly && item.submittedBy === currentUser?.id)
+      )
+    );
+    if (!machine) return [];
+    const card = document.createElement("article");
+    card.className = "shop-card";
+    const title = document.createElement("h3");
+    title.textContent = machine.name;
+    const type = document.createElement("p");
+    type.className = "shop-products";
+    type.textContent = t(`machines.type.${machine.machineType}`);
+    const location = document.createElement("p");
+    location.className = "shop-address";
+    location.textContent = machine.location;
+    const products = document.createElement("p");
+    products.className = "shop-products";
+    products.textContent = t("machines.products", { products: machine.products });
+    card.append(title, type, location, products);
+    if (!viewOnly) {
+      const status = document.createElement("p");
+      status.className = "form-status";
+      status.setAttribute("role", "status");
+      card.append(createFavoriteButton("machine", machine.id, status), status);
+    }
+    return [card];
+  });
+}
+
+function renderFavorites() {
+  const ownList = document.querySelector("#favorite-list");
+  const ownCards = currentUser ? favoriteCards(favorites, false) : [];
+  ownList.replaceChildren(...ownCards);
+  document.querySelector("#favorite-empty").hidden = ownCards.length > 0;
+  document.querySelector("#favorites-share-link").value = currentUser?.favoritesPublic
+    ? createFavoritesShareUrl(currentUser.favoritesShareToken)
+    : "";
+
+  if (!sharedFavoritesShareToken) return;
+  const sharedList = document.querySelector("#shared-favorites-list");
+  const sharedCards = sharedFavorites ? favoriteCards(sharedFavorites.favorites, true) : [];
+  sharedList.replaceChildren(...sharedCards);
+  document.querySelector("#shared-favorites-empty").hidden =
+    !sharedFavorites || sharedCards.length > 0;
+  document.querySelector("#shared-favorites-owner").textContent = sharedFavorites
+    ? t("favorites.sharedOwner", { name: sharedFavorites.displayName || t("favorites.sharedOwnerUnknown") })
+    : "";
+}
+
+// The share URL carries a private random token; the database function still checks the owner's opt-in.
+function createFavoritesShareUrl(shareToken) {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("favorites", shareToken);
+  return url.toString();
+}
+
+function renderAdminConsole() {
+  const shopList = document.querySelector("#admin-shop-list");
+  const pendingCount = adminShops.filter((shop) => shop.status === "pending").length;
+  shopList.replaceChildren(...adminShops.map((shop) => {
+    const card = document.createElement("article");
+    card.className = "request-card";
+    const title = document.createElement("h4");
+    title.textContent = shop.name;
+    const address = document.createElement("p");
+    address.textContent = shop.address;
+    const status = document.createElement("p");
+    status.textContent = t(shop.status === "pending"
+      ? "shop.pending"
+      : shop.status === "rejected" ? "shop.rejected" : "shop.approved");
+    const actions = document.createElement("div");
+    actions.className = "admin-actions";
+    if (shop.status === "pending") {
+      for (const [label, value] of [["admin.approve", "approved"], ["admin.reject", "rejected"]]) {
+        actions.append(createActionButton(label, async () => {
+          try {
+            await window.OpenCatchCloud.moderateShop(shop.id, value);
+            await refreshCloudData();
+            setMessage(document.querySelector("#admin-status"), msg("admin.actionDone"), false);
+          } catch (error) {
+            setMessage(document.querySelector("#admin-status"), error.message, true);
+          }
+        }));
+      }
+    }
+    actions.append(createActionButton("admin.delete", async () => {
+      if (!window.confirm(t("admin.deleteConfirm"))) return;
+      try {
+        await window.OpenCatchCloud.deleteShop(shop.id);
+        await refreshCloudData();
+        setMessage(document.querySelector("#admin-status"), msg("admin.actionDone"), false);
+      } catch (error) {
+        setMessage(document.querySelector("#admin-status"), error.message, true);
+      }
+    }));
+    card.append(title, address, status, actions);
+    return card;
+  }));
+  document.querySelector("#admin-shop-empty").hidden = pendingCount > 0;
+
+  const renderAdminItems = (containerId, items, describe, onDelete, moderate) => {
+    const container = document.querySelector(containerId);
+    container.replaceChildren(...items.map((item) => {
+      const card = document.createElement("article");
+      card.className = "request-card";
+      const title = document.createElement("h4");
+      title.textContent = item.title || item.name;
+      const description = document.createElement("p");
+      description.textContent = describe(item);
+      card.append(title, description);
+      const actions = document.createElement("div");
+      actions.className = "admin-actions";
+      if (moderate) {
+        for (const [label, value] of [["admin.approve", "approved"], ["admin.reject", "rejected"]]) {
+          if (item.status === "pending") {
+            actions.append(createActionButton(label, async () => {
+              try {
+                await moderate(item.id, value);
+                await refreshCloudData();
+                setMessage(document.querySelector("#admin-status"), msg("admin.actionDone"), false);
+              } catch (error) {
+                setMessage(document.querySelector("#admin-status"), error.message, true);
+              }
+            }));
+          }
+        }
+      }
+      actions.append(createActionButton("admin.delete", async () => {
+        if (!window.confirm(t("admin.deleteConfirm"))) return;
+        try {
+          await onDelete(item.id);
+          await refreshCloudData();
+          setMessage(document.querySelector("#admin-status"), msg("admin.actionDone"), false);
+        } catch (error) {
+          setMessage(document.querySelector("#admin-status"), error.message, true);
+        }
+      }));
+      card.append(actions);
+      return card;
+    }));
+  };
+  renderAdminItems("#admin-request-list", adminData.requests, (item) => `${item.location} · ${item.description}`, window.OpenCatchCloud.deleteMaintenanceRequest);
+  renderAdminItems("#admin-provider-list", adminData.providers, (item) => `${item.serviceArea} · ${item.services}`, window.OpenCatchCloud.deleteProvider);
+  renderAdminItems("#admin-ad-list", adminData.advertisements, (item) => `${item.status} · ${item.description}`, window.OpenCatchCloud.deleteAdvertisement, window.OpenCatchCloud.moderateAdvertisement);
+  renderAdminItems(
+    "#admin-machine-list",
+    adminData.machines,
+    (item) => `${t(`machines.type.${item.machineType}`)} · ${item.location} · ${item.products} · ${item.contact} · ${t(item.status === "approved" ? "shop.approved" : `machines.status.${item.status}`)}`,
+    window.OpenCatchCloud.deleteMachineListing,
+    window.OpenCatchCloud.moderateMachineListing
+  );
+}
+
 function renderAll() {
   renderShopDirectory();
   renderHotProducts();
   renderProviders();
   renderMaintenanceRequests();
   renderAdvertisements();
+  renderTradeListings();
+  renderInbox();
+  renderMachineListings();
+  renderFavorites();
+  if (currentUser?.role === "admin") renderAdminConsole();
 }
 
 async function recordReaction(shopId, reactionType) {
@@ -687,6 +1500,77 @@ function createId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+async function refreshCloudData() {
+  const data = await window.OpenCatchCloud.loadPublicData();
+  shops = data.shops;
+  reactions = data.reactions;
+  maintenance.providers = data.providers;
+  trades = data.trades;
+  machineListings = data.machines;
+  favorites = currentUser ? await window.OpenCatchCloud.loadFavorites() : [];
+  advertisements = [];
+  maintenance.requests = [];
+  adminShops = [];
+  adminData = { providers: [], requests: [], advertisements: [], machines: [] };
+  if (currentUser?.role === "admin") {
+    adminData = await window.OpenCatchCloud.loadAdminData();
+    adminShops = adminData.shops;
+    maintenance.providers = adminData.providers;
+    maintenance.requests = adminData.requests;
+    advertisements = adminData.advertisements;
+    machineListings = data.machines;
+  }
+  renderAll();
+  await refreshInbox();
+}
+
+authForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!authForm.reportValidity()) return;
+  const action = event.submitter?.dataset.authAction || "signin";
+  const buttons = [...authForm.querySelectorAll('button[type="submit"]')];
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    const email = document.querySelector("#auth-email").value.trim();
+    const password = document.querySelector("#auth-password").value;
+    if (action === "signup") {
+      const result = await window.OpenCatchCloud.signUp(email, password);
+      if (!result.access_token) {
+        setMessage(authStatus, msg("auth.signupCheck"), false);
+        return;
+      }
+    } else {
+      await window.OpenCatchCloud.signIn(email, password);
+    }
+    currentUser = await window.OpenCatchCloud.getProfile();
+    profileFormDirty = false;
+    updateAccessUI();
+    await refreshCloudData();
+    setMessage(authStatus, msg("auth.signinSuccess"), false);
+    authForm.reset();
+  } catch (error) {
+    setMessage(authStatus, getUserFacingError(error, error.message), true);
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+});
+
+document.querySelector("#auth-signout").addEventListener("click", async () => {
+  try {
+    await window.OpenCatchCloud.signOut();
+    currentUser = null;
+    profileFormDirty = false;
+    inboxMessages = [];
+    openMessageTarget = null;
+    openReplyMessageId = null;
+    updateAccessUI();
+    await refreshCloudData();
+    setMessage(authStatus, "", false);
+  } catch (error) {
+    setMessage(authStatus, getUserFacingError(error, error.message), true);
+  }
+});
+
 shopForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!shopForm.reportValidity()) return;
@@ -694,6 +1578,7 @@ shopForm.addEventListener("submit", async (event) => {
   const submitButton = shopForm.querySelector('button[type="submit"]');
   submitButton.disabled = true;
   try {
+    const shopBeingEdited = editingShop;
     const formData = new FormData(shopForm);
     const name = String(formData.get("name")).trim();
     const address = String(formData.get("address")).trim();
@@ -709,30 +1594,213 @@ shopForm.addEventListener("submit", async (event) => {
     if (!name || !address || !products) {
       throw new Error(t("error.shopRequired"));
     }
+    const bigMachineCount = Number(formData.get("bigMachineCount"));
+    const standardMachineCount = Number(formData.get("standardMachineCount"));
+    const miniMachineCount = Number(formData.get("miniMachineCount"));
+    const machineCount = bigMachineCount + standardMachineCount + miniMachineCount;
+    if (machineCount < 1 || machineCount > 100) {
+      throw new Error(t("error.machineCountTotal"));
+    }
 
     const newShop = {
-      id: createId(),
+      id: shopBeingEdited?.id || createId(),
       name,
       address,
       open24Hours: formData.get("open24Hours") === "yes",
-      machineCount: Number(formData.get("machineCount")),
+      machineCount,
+      bigMachineCount,
+      standardMachineCount,
+      miniMachineCount,
       products,
       tags,
-      photos: await getSelectedPhotos(photoInput.files),
-      electronicPayment: formData.get("electronicPayment") === "yes"
+      photos: photoInput.files.length
+        ? await getSelectedPhotos(photoInput.files)
+        : shopBeingEdited?.photos || [],
+      electronicPayment: formData.get("electronicPayment") === "yes",
+      operatorType: String(formData.get("operatorType")),
+      facebookAccount: String(formData.get("facebookAccount") || "").trim(),
+      instagramAccount: String(formData.get("instagramAccount") || "").trim(),
+      chargerRentalAvailable: formData.get("chargerRentalAvailable") === ""
+        ? null
+        : formData.get("chargerRentalAvailable") === "yes",
+      status: shopBeingEdited
+        ? cloudConfigured && currentUser?.role !== "admin" ? "pending" : shopBeingEdited.status
+        : cloudConfigured && currentUser?.role !== "admin" ? "pending" : "approved",
+      submittedBy: cloudConfigured && currentUser?.role !== "admin"
+        ? currentUser?.id || null
+        : shopBeingEdited?.submittedBy || null
     };
-    const updatedShops = [...shops, newShop];
-    const message = await saveStore("shops", { version: 1, shops: updatedShops });
-    shops = updatedShops;
+    let message;
+    if (shopBeingEdited) {
+      if (cloudConfigured) {
+        if (!cloudReady || !currentUser) throw new Error(t("status.cloudNotReady"));
+        await window.OpenCatchCloud.updateShop(newShop);
+        message = currentUser.role === "admin" ? msg("shop.edit.saved") : msg("shop.edit.pending");
+      } else {
+        const updatedShops = shops.map((shop) => shop.id === newShop.id ? newShop : shop);
+        message = await saveStore("shops", { version: 1, shops: updatedShops });
+      }
+      shops = shops.map((shop) => shop.id === newShop.id ? newShop : shop);
+    } else {
+      const updatedShops = [...shops, newShop];
+      message = await saveStore("shops", { version: 1, shops: updatedShops });
+      shops = updatedShops;
+    }
+    editingShop = null;
     shopForm.reset();
+    updateMachineTotal();
     renderPhotoPreview();
+    updateShopFormMode();
     renderAll();
-    setMessage(formStatus, message, false);
+    setMessage(formStatus, !shopBeingEdited && cloudConfigured && currentUser?.role !== "admin"
+      ? msg("status.shopPending") : message, false);
   } catch (error) {
     const message = error.name === "AbortError"
       ? msg("error.saveCancelled.shop")
       : getUserFacingError(error, t("error.shopSave"));
     setMessage(formStatus, message, true);
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+document.querySelector("#shop-edit-cancel").addEventListener("click", cancelShopEdit);
+
+profileForm.addEventListener("input", () => {
+  profileFormDirty = true;
+});
+
+profileForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!profileForm.reportValidity()) return;
+  const submitButton = profileForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  try {
+    if (!cloudReady || !currentUser) throw new Error(t("profile.error"));
+    const formData = new FormData(profileForm);
+    const displayName = String(formData.get("displayName")).trim();
+    const contact = String(formData.get("contact") || "").trim();
+    const showContact = formData.get("showContact") === "on";
+    const favoritesPublic = formData.get("favoritesPublic") === "on";
+    if (!displayName) throw new Error(t("profile.nameRequired"));
+    if (showContact && !contact) throw new Error(t("profile.contactRequired"));
+    const profile = await window.OpenCatchCloud.updateProfile({
+      displayName,
+      profileType: String(formData.get("profileType")),
+      contact,
+      showContact,
+      favoritesPublic
+    });
+    currentUser = profile;
+    profileFormDirty = false;
+    updateAccessUI();
+    await refreshCloudData();
+    setMessage(document.querySelector("#profile-status"), msg("profile.saved"), false);
+  } catch (error) {
+    setMessage(
+      document.querySelector("#profile-status"),
+      getUserFacingError(error, t("profile.error")),
+      true
+    );
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+document.querySelector("#favorites-copy-link").addEventListener("click", async () => {
+  const linkInput = document.querySelector("#favorites-share-link");
+  const status = document.querySelector("#favorites-share-status");
+  if (!currentUser?.favoritesPublic) return;
+  if (!["http:", "https:"].includes(window.location.protocol)) {
+    setMessage(status, msg("favorites.hostRequired"), true);
+    return;
+  }
+  if (!navigator.clipboard?.writeText) {
+    linkInput.focus();
+    linkInput.select();
+    setMessage(status, msg("favorites.copyManual"), false);
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(linkInput.value);
+    setMessage(status, msg("favorites.copied"), false);
+  } catch (error) {
+    if (error?.name === "NotAllowedError" || error?.name === "SecurityError") {
+      linkInput.focus();
+      linkInput.select();
+      setMessage(status, msg("favorites.copyManual"), false);
+      return;
+    }
+    setMessage(status, getUserFacingError(error, t("favorites.copyError")), true);
+  }
+});
+
+document.querySelector("#trade-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+  const submitButton = form.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  try {
+    if (!cloudReady || !currentUser) throw new Error(t("status.cloudNotReady"));
+    if (!currentUser.displayName?.trim()) throw new Error(t("profile.nameRequired"));
+    const formData = new FormData(form);
+    const [photo] = document.querySelector("#trade-photo").files;
+    let photos = [];
+    if (photo) photos = await getSelectedPhotos([photo]);
+    const priceValue = String(formData.get("price") || "").trim();
+    const price = priceValue ? Number(priceValue) : null;
+    if (price !== null && (!Number.isFinite(price) || price < 0 || price > 9999999.99)) {
+      throw new Error(t("trade.priceInvalid"));
+    }
+    const listing = await window.OpenCatchCloud.insertTradeListing({
+      id: createId(),
+      title: String(formData.get("title")).trim(),
+      description: String(formData.get("description")).trim(),
+      wantedItem: String(formData.get("wantedItem") || "").trim(),
+      listingMode: String(formData.get("listingMode")),
+      price,
+      photos
+    });
+    trades = [{
+      ...listing,
+      sellerName: currentUser.displayName,
+      sellerProfileType: currentUser.profileType,
+      sellerContact: currentUser.showContact ? currentUser.contact : ""
+    }, ...trades];
+    form.reset();
+    renderAll();
+    setMessage(document.querySelector("#trade-status"), msg("trade.created"), false);
+  } catch (error) {
+    setMessage(document.querySelector("#trade-status"), getUserFacingError(error, t("error.tradeSave")), true);
+  } finally {
+    submitButton.disabled = false;
+  }
+});
+
+document.querySelector("#machine-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+  const submitButton = form.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  try {
+    if (!cloudReady || !currentUser) throw new Error(t("status.cloudNotReady"));
+    const formData = new FormData(form);
+    const listing = await window.OpenCatchCloud.insertMachineListing({
+      id: createId(),
+      name: String(formData.get("name")).trim(),
+      machineType: String(formData.get("machineType")),
+      location: String(formData.get("location")).trim(),
+      products: String(formData.get("products")).trim(),
+      contact: String(formData.get("contact")).trim()
+    });
+    machineListings = [listing, ...machineListings.filter((item) => item.id !== listing.id)];
+    form.reset();
+    renderMachineListings();
+    setMessage(document.querySelector("#machine-status"), msg("machines.created"), false);
+  } catch (error) {
+    setMessage(document.querySelector("#machine-status"), getUserFacingError(error, t("error.machineSave")), true);
   } finally {
     submitButton.disabled = false;
   }
@@ -880,9 +1948,17 @@ for (const button of viewButtons) {
       if (isActive) navButton.setAttribute("aria-current", "page");
       else navButton.removeAttribute("aria-current");
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (viewName === "profile") refreshInbox();
+    scrollAppToTop();
   });
 }
+
+window.setInterval(() => {
+  if (currentUser && document.visibilityState === "visible") refreshInbox();
+}, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (currentUser && document.visibilityState === "visible") refreshInbox();
+});
 
 for (const filter of [searchQuery, filterOpen, filterPayment, filterMachines, filterTag]) {
   filter.addEventListener("input", renderShopDirectory);
@@ -920,6 +1996,7 @@ document.querySelector("#clear-filters").addEventListener("click", () => {
 });
 
 async function initializeStorage() {
+  updateAccessUI();
   if (!cloudConfigured) {
     setStoreStatus(
       "shops",
@@ -939,15 +2016,32 @@ async function initializeStorage() {
   }
 
   try {
-    const data = await window.OpenCatchCloud.loadPublicData();
-    shops = data.shops;
-    reactions = data.reactions;
-    maintenance.providers = data.providers;
+    try {
+      currentUser = await window.OpenCatchCloud.restoreSession();
+    } catch (error) {
+      window.OpenCatchCloud.clearSession();
+      currentUser = null;
+      setMessage(authStatus, getUserFacingError(error, error.message), true);
+    }
+    updateAccessUI();
+    await refreshCloudData();
     cloudReady = true;
+    if (sharedFavoritesShareToken) {
+      viewButtons.find((button) => button.dataset.viewTarget === "profile").click();
+      try {
+        sharedFavorites = await window.OpenCatchCloud.loadSharedFavorites(sharedFavoritesShareToken);
+      } catch (error) {
+        sharedFavorites = null;
+        const message = error.message === "favorites.private"
+          ? t("favorites.private")
+          : getUserFacingError(error, t("favorites.loadError"));
+        setMessage(document.querySelector("#shared-favorites-status"), message, true);
+      }
+      renderFavorites();
+    }
     for (const storeKey of Object.keys(stores)) {
       setStoreStatus(storeKey, msg("status.store.connected"), storeDescription(storeKey), true);
     }
-    renderAll();
   } catch (error) {
     const message = getUserFacingError(error, "請檢查 Project URL、anon key、網絡及 SQL/RLS 設定。");
     for (const storeKey of Object.keys(stores)) {
@@ -966,7 +2060,9 @@ document.querySelector("#language-toggle").addEventListener("click", () => {
   }
   renderAll();
   renderPhotoPreview();
+  updateAccessUI();
 });
 
+updateAccessUI();
 renderAll();
 initializeStorage();

@@ -4,6 +4,7 @@
   <!-- The public Supabase key is constrained by row-level security in supabase-schema.sql. -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f6f2ff">
   <title>OpenCatch｜香港夾公仔機社群</title>
   <link rel="stylesheet" href="./styles.css">
@@ -45,9 +46,22 @@
           <span class="side-nav-icon" aria-hidden="true">⇄</span>
           <span data-i18n="nav.trading">商品交易</span>
         </button>
-        <button class="side-nav-link" type="button" data-view-target="advertising">
+        <button class="side-nav-link" type="button" data-view-target="profile">
+          <span class="side-nav-icon" aria-hidden="true">♙</span>
+          <span data-i18n="nav.profile">個人檔案</span>
+          <span class="notification-badge" id="message-badge" hidden aria-live="polite"></span>
+        </button>
+        <button class="side-nav-link" type="button" data-view-target="machines">
+          <span class="side-nav-icon" aria-hidden="true">◉</span>
+          <span data-i18n="nav.machines">新增夾公仔機</span>
+        </button>
+        <button class="side-nav-link" type="button" data-view-target="advertising" data-admin-only hidden>
           <span class="side-nav-icon" aria-hidden="true">↗</span>
           <span data-i18n="nav.advertising">刊登廣告</span>
+        </button>
+        <button class="side-nav-link" type="button" data-view-target="admin" data-admin-only hidden>
+          <span class="side-nav-icon" aria-hidden="true">⚙</span>
+          <span data-i18n="nav.admin">管理控制台</span>
         </button>
       </nav>
       <p class="sidebar-note" data-i18n="sidebar.note">香港夾公仔機同好交流站</p>
@@ -64,6 +78,28 @@
           <button class="language-toggle" id="language-toggle" type="button" aria-label="切換至英文">English</button>
         </div>
       </header>
+
+      <section class="account-panel panel" id="account-panel" hidden aria-label="使用者帳戶" data-i18n-aria="auth.panel">
+        <form id="auth-form">
+          <label class="field" for="auth-email">
+            <span data-i18n="auth.email">電子郵件</span>
+            <input id="auth-email" type="email" autocomplete="email" required>
+          </label>
+          <label class="field" for="auth-password">
+            <span data-i18n="auth.password">密碼</span>
+            <input id="auth-password" type="password" minlength="8" autocomplete="current-password" required>
+          </label>
+          <div class="account-actions">
+            <button class="button button-primary" type="submit" data-auth-action="signin" data-i18n="auth.signin">登入</button>
+            <button class="button button-secondary" type="submit" data-auth-action="signup" data-i18n="auth.signup">註冊</button>
+          </div>
+        </form>
+        <div id="account-details" hidden>
+          <p id="account-identity"></p>
+          <button class="button button-secondary" id="auth-signout" type="button" data-i18n="auth.signout">登出</button>
+        </div>
+        <p class="form-status" id="auth-status" role="status" aria-live="polite"></p>
+      </section>
 
       <section class="app-view" id="view-search" aria-labelledby="search-title">
         <div class="view-heading">
@@ -155,6 +191,7 @@
           </div>
 
           <div class="shop-list" id="shop-list" aria-live="polite"></div>
+          <p class="form-status" id="shop-action-status" role="status" aria-live="polite"></p>
           <div class="empty-state" id="empty-state">
             <span class="empty-art" aria-hidden="true">✦</span>
             <h4 id="empty-title" data-i18n="empty.shop.title">尚未載入店舖資料</h4>
@@ -170,7 +207,8 @@
           <p data-i18n="add.description">分享店舖位置、機台資料、相片同最新優惠。</p>
         </div>
 
-        <section class="form-panel panel" aria-label="新增店舖資料" data-i18n-aria="add.form.aria">
+        <p class="empty-copy" id="shop-auth-required" data-i18n="auth.required" hidden></p>
+        <section class="form-panel panel" id="shop-submission-panel" aria-label="新增店舖資料" data-i18n-aria="add.form.aria">
           <form id="shop-form">
             <label class="field" for="shop-name">
               <span data-i18n="field.shopName">店舖名稱</span>
@@ -182,22 +220,46 @@
               <input id="shop-address" name="address" type="text" maxlength="240" placeholder="街道、商場及地區" data-i18n-placeholder="field.address.placeholder" required>
             </label>
 
-            <div class="field-row">
-              <label class="field" for="open-24">
-                <span data-i18n="field.hours">是否 24 小時營業</span>
-                <select id="open-24" name="open24Hours" required>
-                  <option value="" selected disabled data-i18n="field.choose">請選擇</option>
-                  <option value="yes" data-i18n="filter.yes">是</option>
-                  <option value="no" data-i18n="filter.no">否</option>
-                </select>
-              </label>
-              <label class="field" for="machine-count">
-                <span data-i18n="field.machines">夾公仔機數量</span>
-                <select id="machine-count" name="machineCount" required>
-                  <option value="" selected disabled data-i18n="field.machines.placeholder">請選擇 1 至 100 部</option>
-                </select>
-              </label>
-            </div>
+            <label class="field" for="open-24">
+              <span data-i18n="field.hours">是否 24 小時營業</span>
+              <select id="open-24" name="open24Hours" required>
+                <option value="" selected disabled data-i18n="field.choose">請選擇</option>
+                <option value="yes" data-i18n="filter.yes">是</option>
+                <option value="no" data-i18n="filter.no">否</option>
+              </select>
+            </label>
+
+            <fieldset class="machine-count-fieldset">
+              <legend data-i18n="field.machineTypes">各類夾公仔機數量</legend>
+              <div class="machine-count-grid">
+                <label class="field" for="machine-count-big">
+                  <span data-i18n="field.machineBig">大型機</span>
+                  <select id="machine-count-big" name="bigMachineCount" required></select>
+                </label>
+                <label class="field" for="machine-count-standard">
+                  <span data-i18n="field.machineStandard">標準機</span>
+                  <select id="machine-count-standard" name="standardMachineCount" required></select>
+                </label>
+                <label class="field" for="machine-count-mini">
+                  <span data-i18n="field.machineMini">迷你機</span>
+                  <select id="machine-count-mini" name="miniMachineCount" required></select>
+                </label>
+              </div>
+              <p class="machine-total-summary">
+                <span data-i18n="field.machineTotal">機台總數（自動計算）</span>
+                <output id="machine-total" aria-live="polite">0</output>
+              </p>
+            </fieldset>
+
+            <label class="field" for="operator-type">
+              <span data-i18n="field.operatorType">機台營運／擁有方式</span>
+              <select id="operator-type" name="operatorType" required>
+                <option value="" selected disabled data-i18n="field.choose">請選擇</option>
+                <option value="venue_operator_only" data-i18n="operator.venueOnly">只有場地營運者</option>
+                <option value="venue_operator_and_machine_owner" data-i18n="operator.venueAndOwner">場地營運者及夾公仔機機主</option>
+                <option value="machine_owner_only" data-i18n="operator.ownerOnly">只有夾公仔機機主</option>
+              </select>
+            </label>
 
             <label class="field" for="shop-products">
               <span data-i18n="field.products">機台內的商品</span>
@@ -221,6 +283,7 @@
               <span data-i18n="field.photos">店舖相片（JPG）</span>
               <input id="shop-photos" name="photos" type="file" accept=".jpg,.jpeg,image/jpeg" multiple>
               <small data-i18n="field.photos.help">最多 3 張，每張不超過 2 MB；雲端模式儲存在 PostgreSQL，JSON 模式會嵌入 shops.json。</small>
+              <small id="shop-edit-photo-note" data-i18n="shop.edit.photoNote" hidden>如不選新相片，會保留現有相片。</small>
             </label>
             <div class="photo-preview" id="photo-preview" aria-live="polite"></div>
 
@@ -233,7 +296,27 @@
               </select>
             </label>
 
-            <button class="button button-primary submit-button" type="submit" data-i18n="form.shop.submit">儲存店舖資料</button>
+            <label class="field" for="facebook-account">
+              <span data-i18n="field.facebook">Facebook 帳戶（選填）</span>
+              <input id="facebook-account" name="facebookAccount" type="text" maxlength="200" placeholder="帳戶名稱或個人檔案連結" data-i18n-placeholder="field.social.placeholder">
+            </label>
+            <label class="field" for="instagram-account">
+              <span data-i18n="field.instagram">Instagram 帳戶（選填）</span>
+              <input id="instagram-account" name="instagramAccount" type="text" maxlength="200" placeholder="帳戶名稱或個人檔案連結" data-i18n-placeholder="field.social.placeholder">
+            </label>
+            <label class="field" for="charger-rental">
+              <span data-i18n="field.chargerRental">店舖是否有電子充電器出租（選填）</span>
+              <select id="charger-rental" name="chargerRentalAvailable">
+                <option value="" selected data-i18n="field.optional">不提供資料</option>
+                <option value="yes" data-i18n="filter.yes">是</option>
+                <option value="no" data-i18n="filter.no">否</option>
+              </select>
+            </label>
+
+            <div class="shop-form-actions">
+              <button class="button button-primary submit-button" type="submit" data-i18n="form.shop.submit">儲存店舖資料</button>
+              <button class="button button-secondary" id="shop-edit-cancel" type="button" data-i18n="shop.edit.cancel" hidden>取消編輯</button>
+            </div>
             <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
           </form>
           <p class="form-footnote" data-i18n="form.shop.footnote">Supabase 雲端模式會直接儲存至線上資料庫。未設定 Supabase 時，可在「快速搜尋」開啟 shops.json 使用本機 JSON 模式。</p>
@@ -322,8 +405,8 @@
 
         <div class="section-tabs" role="tablist" aria-label="機台支援及維修選項" data-i18n-aria="maintenance.tabs.aria">
           <button class="section-tab active" type="button" role="tab" aria-selected="true" data-maintenance-tab="find" data-i18n="maintenance.tab.find">搜尋服務商</button>
-          <button class="section-tab" type="button" role="tab" aria-selected="false" data-maintenance-tab="request" data-i18n="maintenance.tab.request">刊登維修需求</button>
-          <button class="section-tab" type="button" role="tab" aria-selected="false" data-maintenance-tab="provider" data-i18n="maintenance.tab.provider">登記服務商</button>
+          <button class="section-tab" type="button" role="tab" aria-selected="false" data-maintenance-tab="request" data-admin-only hidden data-i18n="maintenance.tab.request">刊登維修需求</button>
+          <button class="section-tab" type="button" role="tab" aria-selected="false" data-maintenance-tab="provider" data-admin-only hidden data-i18n="maintenance.tab.provider">登記服務商</button>
         </div>
 
         <section class="maintenance-panel" data-maintenance-panel="find">
@@ -396,15 +479,182 @@
       </section>
 
       <section class="app-view" id="view-trading" aria-labelledby="trading-title" hidden>
-        <section class="module-panel panel">
-          <span class="module-icon" aria-hidden="true">⇄</span>
+        <div class="view-heading">
           <p class="eyebrow" data-i18n="trading.eyebrow">交流專區</p>
           <h2 id="trading-title" data-i18n="trading.title">商品交易</h2>
-          <p data-i18n="trading.copy">商品交易功能正在籌備中，稍後會在此提供商品交流資訊。</p>
+          <p data-i18n="trading.copy">瀏覽社群分享的商品庫存；可以按標價購買或提出交換。</p>
+        </div>
+        <section class="submission-list-section" aria-labelledby="trade-list-title">
+          <h3 id="trade-list-title" data-i18n="trade.list.title">社群商品庫存</h3>
+          <div class="shop-list" id="trade-list" aria-live="polite"></div>
+          <p class="empty-copy" id="trade-empty" data-i18n="trade.list.empty">暫時沒有商品刊登。</p>
         </section>
       </section>
 
-      <section class="app-view" id="view-advertising" aria-labelledby="advertising-title" hidden>
+      <!-- Keep account details, personal inventory, and private messages together. -->
+      <section class="app-view" id="view-profile" aria-labelledby="profile-title" hidden>
+        <div class="view-heading">
+          <p class="eyebrow" data-i18n="profile.eyebrow">社群帳戶</p>
+          <h2 id="profile-title" data-i18n="profile.title">個人檔案</h2>
+          <p data-i18n="profile.description">設定你的社群身份及聯絡方式，管理分享中的商品和站內訊息。</p>
+        </div>
+        <p class="empty-copy" id="profile-auth-required" data-i18n="profile.authRequired"></p>
+        <div id="profile-workspace" hidden>
+          <section class="form-panel panel profile-section">
+            <h3 data-i18n="profile.details.title">個人資料</h3>
+            <form id="profile-form">
+              <label class="field" for="profile-display-name">
+                <span data-i18n="profile.field.name">公開顯示名稱</span>
+                <input id="profile-display-name" name="displayName" type="text" maxlength="80" required>
+              </label>
+              <label class="field" for="profile-type">
+                <span data-i18n="profile.field.type">社群身份</span>
+                <select id="profile-type" name="profileType" required>
+                  <option value="shop_owner" data-i18n="profile.type.shopOwner">店舖主</option>
+                  <option value="machine_owner" data-i18n="profile.type.machineOwner">夾公仔機機主</option>
+                  <option value="regular_user" data-i18n="profile.type.regularUser">一般用戶</option>
+                </select>
+              </label>
+              <label class="field" for="profile-contact">
+                <span data-i18n="profile.field.contact">聯絡方式（選填）</span>
+                <input id="profile-contact" name="contact" type="text" maxlength="160" placeholder="電話、社交帳戶或其他聯絡方法" data-i18n-placeholder="profile.field.contact.placeholder">
+              </label>
+              <label class="profile-public-contact" for="profile-show-contact">
+                <input id="profile-show-contact" name="showContact" type="checkbox">
+                <span data-i18n="profile.field.showContact">在公開檔案及商品刊登顯示此聯絡方式</span>
+              </label>
+              <p class="form-footnote" data-i18n="profile.contactPrivacy">不公開時，其他用戶仍可透過站內訊息聯絡你。</p>
+              <label class="profile-public-contact" for="profile-share-favorites">
+                <input id="profile-share-favorites" name="favoritesPublic" type="checkbox">
+                <span data-i18n="favorites.publicToggle">允許任何持有連結的人查看我的收藏</span>
+              </label>
+              <p class="form-footnote" data-i18n="favorites.privacyNote">收藏預設只有你可見；開啟後，連結持有人可查看你的收藏店舖及機台。</p>
+              <div id="favorites-share-panel" hidden>
+                <label class="field" for="favorites-share-link">
+                  <span data-i18n="favorites.shareLink">公開收藏連結</span>
+                  <input id="favorites-share-link" type="url" readonly>
+                </label>
+                <button class="button button-secondary" id="favorites-copy-link" type="button" data-i18n="favorites.copyLink">複製連結</button>
+                <p class="form-status" id="favorites-share-status" role="status" aria-live="polite"></p>
+              </div>
+              <button class="button button-primary" type="submit" data-i18n="profile.save">儲存個人資料</button>
+              <p class="form-status" id="profile-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+
+          <section class="submission-list-section profile-section" aria-labelledby="favorites-title">
+            <h3 id="favorites-title" data-i18n="favorites.title">我的收藏</h3>
+            <p class="form-footnote" data-i18n="favorites.description">在店舖或機台卡片按「收藏」，即可在此管理清單。</p>
+            <div class="shop-list" id="favorite-list" aria-live="polite"></div>
+            <p class="empty-copy" id="favorite-empty" data-i18n="favorites.empty">尚未收藏店舖或機台。</p>
+            <p class="form-status" id="favorite-status" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="form-panel panel profile-section" id="trade-submission-panel">
+            <h3 data-i18n="profile.inventory.addTitle">分享商品庫存</h3>
+            <form id="trade-form">
+              <label class="field" for="trade-title">
+                <span data-i18n="trade.field.title">商品名稱</span>
+                <input id="trade-title" name="title" type="text" maxlength="120" required>
+              </label>
+              <label class="field" for="trade-description">
+                <span data-i18n="trade.field.description">商品描述</span>
+                <textarea id="trade-description" name="description" rows="3" maxlength="1200" required></textarea>
+              </label>
+              <label class="field" for="trade-mode">
+                <span data-i18n="trade.field.mode">刊登方式</span>
+                <select id="trade-mode" name="listingMode" required>
+                  <option value="sale_trade" data-i18n="trade.mode.saleTrade">可出售或交換</option>
+                  <option value="sale" data-i18n="trade.mode.sale">出售</option>
+                  <option value="trade" data-i18n="trade.mode.trade">交換</option>
+                </select>
+              </label>
+              <label class="field" for="trade-price">
+                <span data-i18n="trade.field.price">參考價格（港幣，可選）</span>
+                <input id="trade-price" name="price" type="number" min="0" max="9999999.99" step="0.01">
+              </label>
+              <label class="field" for="trade-wanted">
+                <span data-i18n="trade.field.wanted">想交換的商品（選填）</span>
+                <input id="trade-wanted" name="wantedItem" type="text" maxlength="500">
+              </label>
+              <label class="field" for="trade-photo">
+                <span data-i18n="trade.field.photo">商品相片（JPG，可選）</span>
+                <input id="trade-photo" name="photo" type="file" accept=".jpg,.jpeg,image/jpeg">
+              </label>
+              <button class="button button-primary" type="submit" data-i18n="trade.submit">刊登到商品庫存</button>
+              <p class="form-status" id="trade-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+          <section class="submission-list-section profile-section" aria-labelledby="my-inventory-title">
+            <h3 id="my-inventory-title" data-i18n="profile.inventory.mine">我的商品庫存</h3>
+            <div class="shop-list" id="my-inventory-list" aria-live="polite"></div>
+            <p class="empty-copy" id="my-inventory-empty" data-i18n="profile.inventory.empty">你尚未刊登商品。</p>
+          </section>
+          <section class="submission-list-section profile-section" aria-labelledby="message-inbox-title">
+            <h3 id="message-inbox-title"><span data-i18n="messages.title">站內訊息</span> <span class="unread-count" id="inbox-unread-count" hidden></span></h3>
+            <p class="form-footnote" data-i18n="messages.notice">未讀訊息會在此顯示提醒；目前不會發送電郵或手機推播。</p>
+            <div class="shop-list" id="message-inbox-list" aria-live="polite"></div>
+            <p class="empty-copy" id="message-empty" data-i18n="messages.empty">暫時沒有訊息。</p>
+            <p class="form-status" id="message-status" role="status" aria-live="polite"></p>
+          </section>
+        </div>
+        <!-- This public view is activated by a share link and remains separate from account controls. -->
+        <section class="form-panel panel profile-section" id="shared-favorites-view" aria-labelledby="shared-favorites-title" hidden>
+          <h3 id="shared-favorites-title" data-i18n="favorites.sharedTitle">分享的收藏清單</h3>
+          <p id="shared-favorites-owner" class="form-footnote"></p>
+          <div class="shop-list" id="shared-favorites-list" aria-live="polite"></div>
+          <p class="empty-copy" id="shared-favorites-empty" data-i18n="favorites.sharedEmpty" hidden>這份清單目前沒有可公開瀏覽的收藏。</p>
+          <p class="form-status" id="shared-favorites-status" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+
+      <!-- Individual machine listings are reviewed separately from shop profiles. -->
+      <section class="app-view" id="view-machines" aria-labelledby="machines-title" hidden>
+        <div class="view-heading">
+          <p class="eyebrow" data-i18n="machines.eyebrow">機主專區</p>
+          <h2 id="machines-title" data-i18n="machines.title">新增夾公仔機</h2>
+          <p data-i18n="machines.copy">提交單部機台資料，審核通過後會公開展示。</p>
+        </div>
+        <p class="empty-copy" id="machine-auth-required" data-i18n="machines.authRequired" hidden></p>
+        <section class="form-panel panel" id="machine-submission-panel">
+          <form id="machine-form">
+            <label class="field" for="machine-name">
+              <span data-i18n="machines.field.name">機台名稱／型號</span>
+              <input id="machine-name" name="name" type="text" maxlength="120" required>
+            </label>
+            <label class="field" for="machine-type">
+              <span data-i18n="machines.field.type">機台類型</span>
+              <select id="machine-type" name="machineType" required>
+                <option value="" selected disabled data-i18n="machines.field.type.choose">請選擇</option>
+                <option value="big" data-i18n="machines.type.big">大型機</option>
+                <option value="standard" data-i18n="machines.type.standard">標準機</option>
+                <option value="mini" data-i18n="machines.type.mini">迷你機</option>
+              </select>
+            </label>
+            <label class="field" for="machine-location">
+              <span data-i18n="machines.field.location">店舖／地區位置</span>
+              <input id="machine-location" name="location" type="text" maxlength="180" required>
+            </label>
+            <label class="field" for="machine-products">
+              <span data-i18n="machines.field.products">機台商品／獎品</span>
+              <textarea id="machine-products" name="products" rows="3" maxlength="1000" required></textarea>
+            </label>
+            <label class="field" for="machine-contact">
+              <span data-i18n="machines.field.contact">機主聯絡方法</span>
+              <input id="machine-contact" name="contact" type="text" maxlength="160" required>
+            </label>
+            <button class="button button-primary" type="submit" data-i18n="machines.submit">提交機台資料</button>
+            <p class="form-status" id="machine-status" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+        <section class="submission-list-section" aria-labelledby="machine-list-title">
+          <h3 id="machine-list-title" data-i18n="machines.list.title">已刊登機台</h3>
+          <div class="shop-list" id="machine-list" aria-live="polite"></div>
+          <p class="empty-copy" id="machine-empty" data-i18n="machines.list.empty">暫時沒有已批准的機台資料。</p>
+        </section>
+      </section>
+
+      <section class="app-view" id="view-advertising" aria-labelledby="advertising-title" data-admin-only hidden>
         <div class="view-heading">
           <p class="eyebrow" data-i18n="advertising.eyebrow">推廣你的店舖</p>
           <h2 id="advertising-title"><span data-i18n="advertising.title">店舖／機台廣告</span> <span aria-hidden="true">📣</span></h2>
@@ -458,6 +708,36 @@
           <div class="shop-list" id="advertisement-list" aria-live="polite"></div>
           <p class="empty-copy" id="advertisement-empty" data-i18n="ad.submissions.empty">尚未有廣告申請。</p>
         </section>
+      </section>
+
+      <section class="app-view" id="view-admin" aria-labelledby="admin-title" data-admin-only hidden>
+        <div class="view-heading">
+          <p class="eyebrow" data-i18n="admin.eyebrow">管理員工具</p>
+          <h2 id="admin-title" data-i18n="admin.title">管理控制台</h2>
+          <p data-i18n="admin.description">審核新店舖、管理交易刊登及檢視社群申請。</p>
+        </div>
+        <section class="submission-list-section">
+          <h3 data-i18n="admin.shops">店舖管理</h3>
+          <div class="shop-list" id="admin-shop-list"></div>
+          <p class="empty-copy" id="admin-shop-empty" data-i18n="admin.shops.empty">沒有待審核店舖。</p>
+        </section>
+        <section class="submission-list-section">
+          <h3 data-i18n="admin.machines">機台刊登管理</h3>
+          <div class="shop-list" id="admin-machine-list"></div>
+        </section>
+        <section class="submission-list-section">
+          <h3 data-i18n="admin.requests">維修需求管理</h3>
+          <div class="shop-list" id="admin-request-list"></div>
+        </section>
+        <section class="submission-list-section">
+          <h3 data-i18n="admin.providers">維修服務商管理</h3>
+          <div class="shop-list" id="admin-provider-list"></div>
+        </section>
+        <section class="submission-list-section">
+          <h3 data-i18n="admin.ads">廣告申請管理</h3>
+          <div class="shop-list" id="admin-ad-list"></div>
+        </section>
+        <p class="form-status" id="admin-status" role="status" aria-live="polite"></p>
       </section>
 
       <footer class="site-footer">

@@ -21,6 +21,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -125,6 +129,7 @@ textarea:focus-visible {
 }
 
 .side-nav-link {
+  position: relative;
   display: flex;
   min-height: 46px;
   align-items: center;
@@ -174,6 +179,28 @@ textarea:focus-visible {
 .side-nav-link.active .side-nav-icon {
   background: var(--purple);
   color: #fff;
+}
+
+.notification-badge {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  display: grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #e84f83;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.side-nav-link.active .notification-badge {
+  border-color: #eee8ff;
 }
 
 .sidebar-note {
@@ -543,6 +570,127 @@ p {
   box-shadow: 0 5px 16px rgba(68, 47, 122, 0.035);
 }
 
+.profile-section + .profile-section {
+  margin-top: 21px;
+}
+
+.profile-public-contact {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: #5e586b;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.profile-public-contact input {
+  width: 17px;
+  min-height: 17px;
+  flex: 0 0 auto;
+  margin: 1px 0 0;
+  accent-color: var(--purple);
+}
+
+/* Keep favorite actions readable on compact shop and machine cards. */
+.favorite-button {
+  width: fit-content;
+  margin: 5px 0 0;
+}
+
+.favorite-button[aria-pressed="true"] {
+  color: var(--purple-dark);
+  font-weight: 800;
+}
+
+#favorites-share-panel {
+  display: grid;
+  gap: 9px;
+  margin: 10px 0;
+}
+
+#favorites-share-panel .button {
+  justify-self: start;
+}
+
+#shared-favorites-view {
+  margin-top: 21px;
+}
+
+.inventory-meta,
+.inventory-contact {
+  margin: 5px 0;
+  color: #77718a;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.inventory-card .trade-photo {
+  display: block;
+  width: min(100%, 300px);
+  max-height: 260px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.inventory-price {
+  margin: 9px 0;
+  color: #5334b2;
+  font-size: 1rem;
+  font-weight: 850;
+}
+
+.inventory-contact {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f7f4ff;
+  color: #5f4b9e;
+}
+
+.message-composer {
+  display: grid;
+  gap: 9px;
+  margin-top: 13px;
+  padding: 13px;
+  border: 1px solid #e8e1f1;
+  border-radius: 12px;
+  background: #fbfaff;
+}
+
+.message-unread {
+  border-color: #d3c4ff;
+  background: #fbf9ff;
+}
+
+.message-body {
+  margin: 7px 0;
+  color: #514968;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.message-date {
+  display: block;
+  margin: 8px 0;
+  color: #898398;
+  font-size: 0.7rem;
+}
+
+.unread-count {
+  display: inline-flex;
+  min-height: 23px;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #fff0f6;
+  color: #b63f79;
+  font-size: 0.7rem;
+  font-weight: 800;
+  vertical-align: 0.15em;
+}
+
 .shop-card h3,
 .request-card h4 {
   overflow-wrap: anywhere;
@@ -732,6 +880,38 @@ p {
   gap: 12px;
 }
 
+.machine-count-fieldset {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #e9e3f2;
+  border-radius: 14px;
+}
+
+.machine-count-fieldset legend {
+  padding: 0 6px;
+  color: #625a73;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.machine-count-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.machine-total-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 11px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #eee9f4;
+  color: #625a73;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+
 .form-panel input[type="file"] {
   padding: 7px;
   background: #fff;
@@ -818,6 +998,13 @@ p {
 
 .submit-button {
   margin-top: 2px;
+}
+
+.shop-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .form-status {
@@ -992,27 +1179,41 @@ p {
 }
 
 @media (max-width: 800px) {
+  /* Keep the scrollport above the fixed navigation instead of scrolling content behind it. */
   body {
-    padding-bottom: 156px;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
   }
 
   .page-layout {
-    display: block;
+    display: flex;
+    flex-direction: column;
     width: 100%;
-    padding: 0 18px;
+    height: calc(100vh - var(--mobile-navigation-space, 150px));
+    height: calc(100dvh - var(--mobile-navigation-space, 150px));
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 0 18px 16px;
+  }
+
+  .app-shell {
+    order: 1;
   }
 
   .side-navigation {
     position: fixed;
-    z-index: 20;
-    top: auto;
-    right: auto;
-    bottom: 10px;
+    z-index: 30;
     left: 50%;
+    top: auto;
+    bottom: 0;
+    transform: translateX(-50%);
+    order: 2;
+    align-self: center;
     width: min(calc(100% - 20px), 540px);
     margin: 0;
-    padding: 7px;
-    transform: translateX(-50%);
+    padding: 7px 7px calc(7px + env(safe-area-inset-bottom));
     box-shadow: 0 10px 32px rgba(50, 37, 86, 0.18);
   }
 
@@ -1054,7 +1255,7 @@ p {
 
 @media (max-width: 620px) {
   .page-layout {
-    padding: 0 14px;
+    padding: 0 14px 16px;
   }
 
   .site-header {
@@ -1099,8 +1300,64 @@ p {
     font-size: 0.73rem;
   }
 
+  /* Keep sign-in and moderation actions readable in the compact responsive layout. */
+  .account-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+    margin: 0 0 20px;
+    padding: 14px;
+  }
+
+  .account-panel form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 10px;
+  }
+
+  .account-panel .field {
+    gap: 5px;
+    font-size: 0.75rem;
+  }
+
+  .account-actions,
+  .admin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  #account-identity {
+    margin: 0 0 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .admin-actions {
+    margin-top: 10px;
+  }
+
+  .trade-photo {
+    display: block;
+    width: min(100%, 240px);
+    max-height: 220px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    object-fit: cover;
+  }
+
+  @media (max-width: 700px) {
+    .account-panel,
+    .account-panel form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   .filter-row,
-  .field-row {
+  .field-row,
+  .machine-count-grid {
     grid-template-columns: 1fr;
   }
 

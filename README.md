@@ -1,6 +1,6 @@
 # OpenCatch
 
-OpenCatch 是香港夾公仔機店舖指南的概念驗證版本。介面支援繁體中文及英文切換，並提供店舖搜尋、新增店舖、熱門商品、機台支援／維修及廣告申請等功能。機台租賃及商品交易專區暫時顯示籌備中提示。
+OpenCatch 是香港夾公仔機店舖指南的概念驗證版本。介面支援繁體中文及英文切換，並提供店舖搜尋、機台刊登、管理員審核、商品交易及管理工具。
 
 ## 開始使用
 
@@ -9,7 +9,7 @@ OpenCatch 是香港夾公仔機店舖指南的概念驗證版本。介面支援�
 ### 設定 Supabase 雲端資料庫
 
 1. 在 [Supabase](https://supabase.com/) 建立一個 Project。香港用戶可選擇 Singapore 等鄰近區域（若你的方案提供）。
-2. 打開 Project 的 SQL Editor，貼上並執行 [`supabase-schema.sql`](./supabase-schema.sql)。它會建立所需資料表、索引約束、投票函式及 Row Level Security（RLS）政策。
+2. 打開 Project 的 SQL Editor，貼上並執行 [`supabase-schema.sql`](./supabase-schema.sql)。它會建立或更新資料表、使用者角色、個人檔案、收藏清單、商品庫存、站內訊息、審核流程及 Row Level Security（RLS）政策。已存在的店舖會保留並視為已批准；現有交易刊登會保留並以交換方式顯示。重新執行此檔案可套用後續 schema 更新。
 3. 在 Project 的 Connect 對話框或 Settings → API Keys 頁面複製 Project URL 和 **publishable key**（舊專案的 `anon` key 亦可），填入 [`supabase-config.js`](./supabase-config.js)：
 
    ```js
@@ -21,9 +21,23 @@ OpenCatch 是香港夾公仔機店舖指南的概念驗證版本。介面支援�
 
    **切勿**放入 `service_role` 或 secret key。瀏覽器裡的公開 anon key 不是密碼；資料安全依賴 SQL 中的 RLS 政策。
 4. 透過本機靜態伺服器或網站託管服務，以 `http://` 或 `https://` 開啟 `index.html`。設定完成後，畫面會顯示 Supabase 連線狀態。
-5. 在「快速搜尋」按「匯入舊版 shops.json」，選取原有店舖 JSON。相同 ID 會略過，不會覆蓋線上資料。
+5. 在 Supabase Authentication 設定 Email 登入方式及 Site URL／Redirect URLs（例如你的 GitHub Pages 網址）。
+6. 註冊第一個帳戶，並依 Supabase 的 Email 確認設定完成驗證。
+7. 在 SQL Editor 將該帳戶提升為管理員，將下方查詢中的電郵換成你的登入電郵並執行：
+
+   ```sql
+   update public.profiles p
+   set role = 'admin'
+   from auth.users u
+   where p.id = u.id
+     and u.email = 'you@example.com';
+   ```
+
+   新註冊帳戶預設為一般用戶。管理員角色只可透過 Supabase SQL Editor 設定，不可由前端自行提升。   之後以該管理員帳戶重新登入即可審核店舖、機台刊登及管理其他內容。店舖主／機台機主／一般用戶是公開社群身份，與管理員權限分開。
+8. 管理員可在「快速搜尋」按「匯入舊版 shops.json」，選取原有店舖 JSON。相同 ID 會略過，不會覆蓋線上資料。
 
 若 Supabase 尚未設定，應用程式保留原本的 JSON 檔案匯入／儲存模式。Supabase 已設定但連線失敗時，畫面會顯示錯誤，不會假裝資料已成功儲存。
+新增夾公仔機需登入及 Supabase 雲端模式；一般用戶提交後須待管理員審核。
 
 ## 在手機開啟網站
 
@@ -36,22 +50,41 @@ OpenCatch 是香港夾公仔機店舖指南的概念驗證版本。介面支援�
 5. 等待 Pages 部署完成；部署頁面會顯示網站網址，通常是 `https://<github-username>.github.io/<repository-name>/`。
 6. 在手機開啟該網址。iPhone 可在 Safari 使用「分享 → 加入主畫面」；Android 可在 Chrome 選單使用「安裝應用程式」或「加到主畫面」，選項會因瀏覽器版本而異。
 
-GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private，也不代表網站內容私密（企業方案的存取限制設定除外）。`supabase-config.js` 只應放公開 publishable/anon key，絕不可放入 `service_role` 或 secret key。公開網站亦會讓訪客使用前端提供的提交功能，請先了解本 README 的「線上資料及權限」說明。
+GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private，也不代表網站內容私密（企業方案的存取限制設定除外）。`supabase-config.js` 只應放公開 publishable/anon key，絕不可放入 `service_role` 或 secret key。訪客可搜尋公開內容；提交店舖或交易資料需要登入，並受本 README 的「帳戶角色及線上權限」政策限制。
 
-## 線上資料及權限
+## 帳戶角色及線上權限
 
-- `shops`：公開讀取及新增；不能由公開用戶更新或刪除既有店舖。
+- Supabase Email／密碼登入；新帳戶預設為一般用戶。管理員由專案擁有人在 SQL Editor 提升。
+- `shops`：所有人可搜尋已批准店舖；登入用戶可提交店舖，亦可編輯任何已批准店舖，修改會重新進入待審核狀態。只有提交者或管理員可刪除店舖；管理員可管理所有店舖及匯入舊資料。
+- `machine_listings`：登入用戶可提交單部機台（名稱／型號、類型、位置、商品及聯絡方法）；管理員審核通過後，資料及聯絡方法會公開。提交者可刪除自己的刊登。
+- `profiles`：登入者可編輯自己的公開名稱、社群身份和聯絡方式；管理員權限不能由使用者自行修改。店舖主、夾公仔機機主及一般用戶身份不會授予管理權限。
+- `public_profiles`：公開名稱和社群身份可供瀏覽；只有使用者勾選公開聯絡方式後，聯絡資料才會顯示。登入者只可讀取自己的私人聯絡資料。
+- `user_favorites`：登入者可收藏店舖及單部機台，資料同步至帳戶並預設只有本人可讀。使用者可在個人檔案主動開啟公開分享；連結使用隨機私密 token，公開讀取由資料庫函式檢查，關閉分享後立即失效。刪除店舖或機台時，相應收藏會一併清除。
+- `trade_listings`：任何人可瀏覽商品庫存；登入用戶可刊登出售、交換或兩者皆可的商品，可填港幣參考價及想交換的商品，並刪除自己的刊登。新刊登不會公開個人聯絡資料，除非使用者在個人檔案選擇公開。
+- `messages`：登入用戶可就商品私下傳訊息；只有寄件人及收件人能讀取訊息，收件人可標示已讀。個人檔案會顯示未讀數字提醒，並在頁面開啟時定期更新；目前不會發送電郵或手機推播通知。
 - `shop_reactions`：公開讀取票數，只能透過 SQL 函式原子地增加喜歡／不喜歡票數。
-- `maintenance_providers`：公開讀取及新增；服務商聯絡方式會公開顯示。
-- `maintenance_requests` 及 `advertisements`：任何訪客可提交，但公開用戶不能讀取提交內容。管理員可在 Supabase Dashboard 檢視及審核，避免把聯絡方式公開給所有人。
+- `maintenance_providers`：公開讀取；管理員可新增或管理服務商資料。
+- 維修需求及廣告申請由管理員管理；聯絡資料不會公開給一般用戶。
 
-此 POC 未有登入及防濫用機制，因此任何人都可以新增店舖、服務商或提交申請。公開上線前，建議增加登入、驗證碼或伺服器端審核。不要把 Service Role key 放到瀏覽器或前端檔案。
+使用者角色及店舖審核由 PostgreSQL RLS 強制執行，不只依賴隱藏前端按鈕。本機 JSON 模式不提供登入或角色安全，角色功能只適用於已設定 Supabase 的雲端模式。不要把 Service Role key 放到瀏覽器或前端檔案。
+
+## 個人檔案、商品庫存及站內訊息
+
+登入後開啟「個人檔案」，設定公開名稱、社群身份和聯絡方式。只有勾選「在公開檔案及商品刊登顯示此聯絡方式」，其他人才能看到該聯絡方式；不公開聯絡資料時，仍可透過商品上的「傳訊息」按鈕接收私人站內訊息。
+
+在店舖或機台卡片選擇「收藏」，即可將項目儲存到帳戶並在個人檔案查看。收藏清單預設為私人；如要分享，請在個人資料勾選公開收藏，儲存後複製連結。訪客透過連結只能瀏覽收藏中的公開店舖及已批准機台；取消勾選並儲存即可停止分享。分享功能需要先執行最新的 `supabase-schema.sql`，並透過 HTTPS 或本機網頁伺服器開啟網站。
+
+商品刊登支援出售、交換或兩者皆可，可選填港幣參考價格及想交換的商品。所有人可瀏覽庫存；登入用戶可在商品頁傳送訊息、在個人檔案查看收件箱及未讀數字、回覆和標示已讀。未讀數會在登入狀態下每 30 秒更新一次（頁面在背景時暫停），並非即時推播；若需要電郵、手機推播或即時聊天，需另行設定通知服務。
+
+舊版交易刊登會保留並以交換方式顯示，既有的刊登聯絡欄位也可能繼續公開。若不希望公開舊刊登的聯絡方式，請在 Supabase Dashboard 檢視並移除該筆舊資料中的 `contact` 值。
 
 ## 相片與 JSON 格式
 
 店舖可加入預設及自訂標籤；熱門商品專區會顯示標記為「人氣商品」、「特別商品」或「限時優惠」的店舖。每間店舖最多 3 張 JPG 相片，每張上限 2 MB。相片以 Base64 JSON 儲存在 PostgreSQL，方便 POC 匯入舊資料；大量使用時應改用 Supabase Storage，避免資料庫增長過快。
 
-舊版 JSON 可在本機模式使用，也可匯入 Supabase：
+新增店舖時以大型機、標準機及迷你機三個下拉選單輸入數量，總數會自動計算（需為 1 至 100 部）。場地營運／機主類別為必填；Facebook、Instagram 及電子充電器出租資訊為選填。舊版 JSON 即使沒有新欄位仍可使用；沒有分類數量的舊店舖會繼續顯示原有總數。
+
+舊版 JSON 可在本機模式使用，也可由管理員匯入 Supabase：
 
 ```json
 {
@@ -63,8 +96,15 @@ GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private�
       "address": "香港地址",
       "open24Hours": true,
       "machineCount": 8,
+      "bigMachineCount": 2,
+      "standardMachineCount": 4,
+      "miniMachineCount": 2,
       "products": "毛公仔、公仔",
       "electronicPayment": true,
+      "operatorType": "venue_operator_only",
+      "facebookAccount": "OpenCatchShop",
+      "instagramAccount": "@opencatchshop",
+      "chargerRentalAvailable": true,
       "tags": ["人氣商品"],
       "photos": []
     }
@@ -72,4 +112,4 @@ GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private�
 }
 ```
 
-`tags` 和 `photos` 為可選欄位，舊版店舖資料仍可開啟。下載 JSON 備份可匯出目前載入的資料；維修需求及廣告申請受 RLS 保護，管理員應從 Supabase Dashboard 備份或檢視。
+`machineCount` 應等於三類機台數量總和；`operatorType` 可為 `venue_operator_only`、`venue_operator_and_machine_owner` 或 `machine_owner_only`。Facebook、Instagram、充電器租借資訊、`tags` 和 `photos` 可選；舊版店舖資料仍可開啟。下載 JSON 備份可匯出目前載入的資料；管理員資料可由管理控制台管理，亦可在 Supabase Dashboard 備份。
