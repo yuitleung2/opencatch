@@ -80,18 +80,28 @@
       </header>
 
       <section class="account-panel panel" id="account-panel" hidden aria-label="使用者帳戶" data-i18n-aria="auth.panel">
+        <!-- Sign-in uses one identifier; registration collects an email and a unique username. -->
         <form id="auth-form">
-          <label class="field" for="auth-email">
+          <label class="field" id="auth-identifier-field" for="auth-identifier">
+            <span data-i18n="auth.identifier">電郵或用戶名稱</span>
+            <input id="auth-identifier" type="text" autocomplete="username" required>
+          </label>
+          <label class="field" id="auth-email-field" for="auth-email" hidden>
             <span data-i18n="auth.email">電子郵件</span>
-            <input id="auth-email" type="email" autocomplete="email" required>
+            <input id="auth-email" type="email" autocomplete="email" disabled>
+          </label>
+          <label class="field" id="auth-username-field" for="auth-username" hidden>
+            <span data-i18n="auth.username">用戶名稱（3 至 30 個英文字母、數字或底線）</span>
+            <input id="auth-username" type="text" autocomplete="username" maxlength="30" disabled>
           </label>
           <label class="field" for="auth-password">
             <span data-i18n="auth.password">密碼</span>
             <input id="auth-password" type="password" minlength="8" autocomplete="current-password" required>
           </label>
           <div class="account-actions">
-            <button class="button button-primary" type="submit" data-auth-action="signin" data-i18n="auth.signin">登入</button>
-            <button class="button button-secondary" type="submit" data-auth-action="signup" data-i18n="auth.signup">註冊</button>
+            <button class="button button-primary" id="auth-submit" type="submit" data-auth-action="signin" data-i18n="auth.signin">登入</button>
+            <button class="button button-secondary" id="auth-mode-toggle" type="button" data-i18n="auth.createAccount">建立帳戶</button>
+            <button class="button button-quiet" id="auth-resend" type="button" data-i18n="auth.resend">重新發送確認電郵</button>
           </div>
         </form>
         <div id="account-details" hidden>

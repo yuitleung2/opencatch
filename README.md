@@ -21,20 +21,30 @@ OpenCatch 是香港夾公仔機店舖指南的概念驗證版本。介面支援�
 
    **切勿**放入 `service_role` 或 secret key。瀏覽器裡的公開 anon key 不是密碼；資料安全依賴 SQL 中的 RLS 政策。
 4. 透過本機靜態伺服器或網站託管服務，以 `http://` 或 `https://` 開啟 `index.html`。設定完成後，畫面會顯示 Supabase 連線狀態。
-5. 在 Supabase Authentication 設定 Email 登入方式及 Site URL／Redirect URLs（例如你的 GitHub Pages 網址）。
-6. 註冊第一個帳戶，並依 Supabase 的 Email 確認設定完成驗證。
-7. 在 SQL Editor 將該帳戶提升為管理員，將下方查詢中的電郵換成你的登入電郵並執行：
+5. 在 Supabase Authentication 設定 Email 登入方式及 Site URL／Redirect URLs。將部署後的完整網站網址（例如 `https://yuitleung2.github.io/opencatch/`）加入 Redirect URLs；若用本機伺服器測試，也加入實際使用的 localhost 網址。確認電郵會返回註冊或登入時所在的網站頁面。
+6. 要啟用用戶名稱登入，從 repository 根目錄部署 Edge Function（先安裝 Supabase CLI，並連結至你的 project）：
+
+   ```powershell
+   supabase login
+   supabase link --project-ref <your-project-ref>
+   supabase functions deploy username-login
+   ```
+
+   `supabase/config.toml` 已為此函式關閉 Gateway JWT 驗證；函式仍會以私密的 server-side service-role key 查找用戶名稱，並交由 Supabase Auth 驗證密碼。Supabase Edge Runtime 會提供專案環境變數；不要把 service-role key 複製到網站或提交到 Git。預設只接受 `https://yuitleung2.github.io` 網站來源；若部署在其他網域，請在函式 secrets 設定逗號分隔的 `ALLOWED_ORIGINS`，例如 `supabase secrets set ALLOWED_ORIGINS=https://example.com`，然後重新部署。
+7. 註冊帳戶時需要輸入電郵及用戶名稱（3 至 30 個英文字母、數字或底線）。登入時可使用用戶名稱或電郵。若未收到或原有確認連結失效，返回登入模式輸入註冊電郵，再按「重新發送確認電郵」。重新發送的連結使用目前網站網址；Supabase Redirect URLs 必須包含此網址。
+8. 在 SQL Editor 將你的帳戶設定用戶名稱並提升為管理員，將下方查詢中的電郵和用戶名稱換成自己的資料後執行。只有你確認擁有該帳戶後才執行：
 
    ```sql
    update public.profiles p
-   set role = 'admin'
+   set username = lower('your_username'),
+       role = 'admin'
    from auth.users u
    where p.id = u.id
-     and u.email = 'you@example.com';
+     and lower(u.email) = lower('you@example.com');
    ```
 
-   新註冊帳戶預設為一般用戶。管理員角色只可透過 Supabase SQL Editor 設定，不可由前端自行提升。   之後以該管理員帳戶重新登入即可審核店舖、機台刊登及管理其他內容。店舖主／機台機主／一般用戶是公開社群身份，與管理員權限分開。
-8. 管理員可在「快速搜尋」按「匯入舊版 shops.json」，選取原有店舖 JSON。相同 ID 會略過，不會覆蓋線上資料。
+   新註冊帳戶預設為一般用戶。管理員角色只可透過 Supabase SQL Editor 設定，不可由前端自行提升。之後以該管理員帳戶重新登入即可審核店舖、機台刊登及管理其他內容。店舖主／機台機主／一般用戶是公開社群身份，與管理員權限分開。
+9. 管理員可在「快速搜尋」按「匯入舊版 shops.json」，選取原有店舖 JSON。相同 ID 會略過，不會覆蓋線上資料。
 
 若 Supabase 尚未設定，應用程式保留原本的 JSON 檔案匯入／儲存模式。Supabase 已設定但連線失敗時，畫面會顯示錯誤，不會假裝資料已成功儲存。
 新增夾公仔機需登入及 Supabase 雲端模式；一般用戶提交後須待管理員審核。

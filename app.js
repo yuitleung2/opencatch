@@ -50,6 +50,13 @@ const viewButtons = [...document.querySelectorAll(".side-nav-link")];
 const appViews = [...document.querySelectorAll(".app-view")];
 const authForm = document.querySelector("#auth-form");
 const authStatus = document.querySelector("#auth-status");
+const authIdentifier = document.querySelector("#auth-identifier");
+const authEmail = document.querySelector("#auth-email");
+const authUsername = document.querySelector("#auth-username");
+const authSubmit = document.querySelector("#auth-submit");
+const authModeToggle = document.querySelector("#auth-mode-toggle");
+const authResend = document.querySelector("#auth-resend");
+let authSignupMode = false;
 const profileForm = document.querySelector("#profile-form");
 const messageStatus = document.querySelector("#message-status");
 
@@ -103,6 +110,26 @@ function localizedText(message) {
 
 function msg(key, values) {
   return { key, values };
+}
+
+function setAuthSignupMode(isSignup) {
+  authSignupMode = isSignup;
+  document.querySelector("#auth-identifier-field").hidden = isSignup;
+  authIdentifier.disabled = isSignup;
+  authIdentifier.required = !isSignup;
+  document.querySelector("#auth-email-field").hidden = !isSignup;
+  authEmail.disabled = !isSignup;
+  authEmail.required = isSignup;
+  document.querySelector("#auth-username-field").hidden = !isSignup;
+  authUsername.disabled = !isSignup;
+  authUsername.required = isSignup;
+  authSubmit.dataset.authAction = isSignup ? "signup" : "signin";
+  authSubmit.dataset.i18n = isSignup ? "auth.signup" : "auth.signin";
+  authSubmit.textContent = t(authSubmit.dataset.i18n);
+  authModeToggle.dataset.i18n = isSignup ? "auth.backToSignIn" : "auth.createAccount";
+  authModeToggle.textContent = t(authModeToggle.dataset.i18n);
+  authResend.hidden = isSignup;
+  document.querySelector("#auth-password").autocomplete = isSignup ? "new-password" : "current-password";
 }
 
 function updateMobileNavigationSpace() {
@@ -271,6 +298,12 @@ function setStoreStatus(storeKey, title, description, connected) {
 }
 
 function getUserFacingError(error, fallback) {
+  if (/^Sign-in failed \(401\):/.test(error?.message || "")) {
+    return t("auth.invalidCredentials");
+  }
+  if (/profiles_username_unique_idx|duplicate key.*username/i.test(error?.message || "")) {
+    return t("auth.usernameTaken");
+  }
   if (typeof error?.message === "string" && /[\u3400-\u9fff]/.test(error.message)) {
     return error.message;
   }
@@ -1526,21 +1559,28 @@ async function refreshCloudData() {
 
 authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (authSignupMode && !/^[A-Za-z0-9_]{3,30}$/.test(authUsername.value.trim())) {
+    setMessage(authStatus, msg("auth.usernameInvalid"), true);
+    authUsername.focus();
+    return;
+  }
   if (!authForm.reportValidity()) return;
-  const action = event.submitter?.dataset.authAction || "signin";
-  const buttons = [...authForm.querySelectorAll('button[type="submit"]')];
+  const action = authSignupMode ? "signup" : "signin";
+  const buttons = [...authForm.querySelectorAll("button")];
   buttons.forEach((button) => { button.disabled = true; });
   try {
-    const email = document.querySelector("#auth-email").value.trim();
+    const email = authEmail.value.trim();
+    const identifier = authIdentifier.value.trim();
+    const username = authUsername.value.trim();
     const password = document.querySelector("#auth-password").value;
     if (action === "signup") {
-      const result = await window.OpenCatchCloud.signUp(email, password);
+      const result = await window.OpenCatchCloud.signUp(email, password, username);
       if (!result.access_token) {
         setMessage(authStatus, msg("auth.signupCheck"), false);
         return;
       }
     } else {
-      await window.OpenCatchCloud.signIn(email, password);
+      await window.OpenCatchCloud.signIn(identifier, password);
     }
     currentUser = await window.OpenCatchCloud.getProfile();
     profileFormDirty = false;
@@ -1548,10 +1588,35 @@ authForm.addEventListener("submit", async (event) => {
     await refreshCloudData();
     setMessage(authStatus, msg("auth.signinSuccess"), false);
     authForm.reset();
+    setAuthSignupMode(false);
   } catch (error) {
     setMessage(authStatus, getUserFacingError(error, error.message), true);
   } finally {
     buttons.forEach((button) => { button.disabled = false; });
+  }
+});
+
+authModeToggle.addEventListener("click", () => {
+  authForm.reset();
+  setAuthSignupMode(!authSignupMode);
+  setMessage(authStatus, "", false);
+});
+
+authResend.addEventListener("click", async () => {
+  const email = authIdentifier.value.trim();
+  if (!email.includes("@")) {
+    setMessage(authStatus, msg("auth.resendEmailRequired"), true);
+    authIdentifier.focus();
+    return;
+  }
+  authResend.disabled = true;
+  try {
+    await window.OpenCatchCloud.resendConfirmation(email);
+    setMessage(authStatus, msg("auth.resendSent"), false);
+  } catch (error) {
+    setMessage(authStatus, getUserFacingError(error, error.message), true);
+  } finally {
+    authResend.disabled = false;
   }
 });
 
@@ -2052,6 +2117,7 @@ async function initializeStorage() {
 
 document.querySelector("#language-toggle").addEventListener("click", () => {
   window.OpenCatchI18n.toggle();
+  setAuthSignupMode(authSignupMode);
   for (const [storeKey, status] of storeStatuses) {
     setStoreStatus(storeKey, status.title, status.description, status.connected);
   }

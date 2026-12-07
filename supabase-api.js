@@ -28,6 +28,23 @@
     else localStorage.removeItem(sessionKey);
   }
 
+  function authRedirectTo() {
+    if (["http:", "https:"].includes(window.location.protocol)) {
+      const redirectUrl = new URL(window.location.href);
+      redirectUrl.search = "";
+      redirectUrl.hash = "";
+      return redirectUrl.toString();
+    }
+    return typeof config.authRedirectUrl === "string" && config.authRedirectUrl.trim()
+      ? config.authRedirectUrl.trim()
+      : "https://yuitleung2.github.io/opencatch/";
+  }
+
+  function authPathWithRedirect(path) {
+    const redirectTo = authRedirectTo();
+    return redirectTo ? `${path}?redirect_to=${encodeURIComponent(redirectTo)}` : path;
+  }
+
   function mapShop(row) {
     return {
       id: row.id,
@@ -129,6 +146,32 @@
     if (!response.ok) {
       const detail = result && typeof result.message === "string" ? result.message : response.statusText;
       throw new Error(`Supabase 登入錯誤（${response.status}）：${detail || "請檢查電子郵件及密碼。"}`);
+    }
+    return result;
+  }
+
+  async function usernameLogin(identifier, password) {
+    const response = await fetch(`${projectUrl}/functions/v1/username-login`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ identifier, password })
+    });
+    const text = await response.text();
+    let result = null;
+    if (text) {
+      try {
+        result = JSON.parse(text);
+      } catch {
+        throw new Error("Username sign-in returned unreadable data.");
+      }
+    }
+    if (!response.ok) {
+      const detail = result && typeof result.error === "string" ? result.error : response.statusText;
+      throw new Error(`Sign-in failed (${response.status}): ${detail || "Check the username login setup."}`);
     }
     return result;
   }
@@ -328,17 +371,29 @@
     return advertisement;
   }
 
-  async function signUp(email, password) {
-    const result = await authRequest("/signup", { method: "POST", body: { email, password } });
+  async function signUp(email, password, username) {
+    const result = await authRequest(authPathWithRedirect("/signup"), {
+      method: "POST",
+      body: { email, password, data: { username: username.toLowerCase() } }
+    });
     if (result.access_token) saveSession(result);
     return result;
   }
 
-  async function signIn(email, password) {
-    const result = await authRequest("/token?grant_type=password", {
+  async function resendConfirmation(email) {
+    return authRequest(authPathWithRedirect("/resend"), {
       method: "POST",
-      body: { email, password }
+      body: { type: "signup", email }
     });
+  }
+
+  async function signIn(identifier, password) {
+    const result = identifier.includes("@")
+      ? await authRequest("/token?grant_type=password", {
+        method: "POST",
+        body: { email: identifier, password }
+      })
+      : await usernameLogin(identifier, password);
     saveSession(result);
     return result;
   }
@@ -625,6 +680,7 @@
     loadPublicData,
     restoreSession,
     signUp,
+    resendConfirmation,
     signIn,
     signOut,
     clearSession,

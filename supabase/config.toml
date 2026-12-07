@@ -1,0 +1,3 @@
+# Username lookup is handled by the function, then credentials are verified by Supabase Auth.
+[functions.username-login]
+verify_jwt = false

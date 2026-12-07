@@ -3,6 +3,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   role text not null default 'user' check (role in ('admin', 'user')),
   profile_type text not null default 'regular_user',
+  username text not null default '',
   display_name text not null default '',
   contact text not null default '',
   show_contact boolean not null default false,
@@ -10,6 +11,7 @@ create table if not exists public.profiles (
 );
 
 alter table public.profiles add column if not exists profile_type text not null default 'regular_user';
+alter table public.profiles add column if not exists username text not null default '';
 alter table public.profiles add column if not exists display_name text not null default '';
 alter table public.profiles add column if not exists contact text not null default '';
 alter table public.profiles add column if not exists show_contact boolean not null default false;
@@ -24,6 +26,11 @@ alter table public.profiles add constraint profiles_display_name_check
 alter table public.profiles drop constraint if exists profiles_contact_check;
 alter table public.profiles add constraint profiles_contact_check
   check (char_length(contact) <= 160);
+alter table public.profiles drop constraint if exists profiles_username_check;
+alter table public.profiles add constraint profiles_username_check
+  check (username = '' or username ~ '^[A-Za-z0-9_]{3,30}$');
+create unique index if not exists profiles_username_unique_idx
+  on public.profiles (lower(username)) where username <> '';
 
 create or replace view public.public_profiles
 with (security_barrier = true)
@@ -317,8 +324,12 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  insert into public.profiles (id, role)
-  values (new.id, 'user')
+  insert into public.profiles (id, role, username)
+  values (
+    new.id,
+    'user',
+    lower(coalesce(new.raw_user_meta_data ->> 'username', ''))
+  )
   on conflict (id) do nothing;
   return new;
 end;
