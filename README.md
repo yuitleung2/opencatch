@@ -94,6 +94,10 @@ GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private�
 
 新增店舖時以大型機、標準機及迷你機三個下拉選單輸入數量，總數會自動計算（需為 1 至 100 部）。場地營運／機主類別為必填；Facebook、Instagram 及電子充電器出租資訊為選填。舊版 JSON 即使沒有新欄位仍可使用；沒有分類數量的舊店舖會繼續顯示原有總數。
 
+店舖商品可勾選一番賞、JellyCat、Chiikawai、Pokeman Card、陀螺、零食、電子產品、毛公仔及 Figures 盒，也可填寫其他商品。店舖可標記是否有場務。地址會連結至 Google 地圖，目錄亦可按地址／地區搜尋。附近搜尋會在瀏覽器取得訪客位置，按店舖座標排序；只有已填座標的店舖會出現在附近結果。新增或編輯店舖時，可在店內使用裝置定位填入座標，或手動輸入 Google Maps 座標；附近搜尋不會把訪客位置傳送至伺服器或第三方。
+
+雲端模式需要在 Supabase 執行最新的 [`supabase-schema.sql`](./supabase-schema.sql)，以新增場務及座標欄位。緯度和經度必須同時提供或同時留空；舊店舖可先不填座標。
+
 舊版 JSON 可在本機模式使用，也可由管理員匯入 Supabase：
 
 ```json
@@ -104,12 +108,15 @@ GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private�
       "id": "unique-id",
       "name": "店舖名稱",
       "address": "香港地址",
+      "latitude": 22.3193,
+      "longitude": 114.1694,
       "open24Hours": true,
       "machineCount": 8,
       "bigMachineCount": 2,
       "standardMachineCount": 4,
       "miniMachineCount": 2,
       "products": "毛公仔、公仔",
+      "hasStaff": true,
       "electronicPayment": true,
       "operatorType": "venue_operator_only",
       "facebookAccount": "OpenCatchShop",

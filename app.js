@@ -34,6 +34,19 @@ const messageStatuses = new Map();
 const cloudConfigured = Boolean(window.OpenCatchCloud?.configured);
 let cloudReady = false;
 let navigationSpaceObserversBound = false;
+let nearbyLocation = null;
+
+const shopProductOptions = [
+  ["一番賞", "product.ichiban"],
+  ["JellyCat", "product.jellycat"],
+  ["Chiikawai", "product.chiikawai"],
+  ["Pokeman Card", "product.pokemanCard"],
+  ["陀螺", "product.spinningTop"],
+  ["零食", "product.snacks"],
+  ["電子產品", "product.electronics"],
+  ["毛公仔", "product.plush"],
+  ["Figures 盒", "product.figuresBox"]
+];
 
 const shopForm = document.querySelector("#shop-form");
 const formStatus = document.querySelector("#form-status");
@@ -44,6 +57,12 @@ const filterOpen = document.querySelector("#filter-open");
 const filterPayment = document.querySelector("#filter-payment");
 const filterMachines = document.querySelector("#filter-machines");
 const filterTag = document.querySelector("#filter-tag");
+const filterLocation = document.querySelector("#filter-location");
+const filterStaff = document.querySelector("#filter-staff");
+const searchNearbyButton = document.querySelector("#search-nearby");
+const clearNearbyButton = document.querySelector("#clear-nearby");
+const locationSearchStatus = document.querySelector("#location-search-status");
+const shopLocationStatus = document.querySelector("#shop-location-status");
 const hotQuery = document.querySelector("#hot-query");
 const hotTagFilter = document.querySelector("#hot-tag-filter");
 const viewButtons = [...document.querySelectorAll(".side-nav-link")];
@@ -91,6 +110,65 @@ function machineTypeTotal() {
 
 function updateMachineTotal() {
   document.querySelector("#machine-total").textContent = String(machineTypeTotal());
+}
+
+function splitProducts(products) {
+  return String(products || "").split(/[,，、]/).map((product) => product.trim()).filter(Boolean);
+}
+
+function productLabel(product) {
+  const option = shopProductOptions.find(([value]) => value === product);
+  return option ? t(option[1]) : product;
+}
+
+function productSearchTerms(products) {
+  const values = splitProducts(products);
+  return [String(products || ""), ...values.map(productLabel)];
+}
+
+function hasShopCoordinates(shop) {
+  return Number.isFinite(shop.latitude) && Number.isFinite(shop.longitude)
+    && shop.latitude >= -90 && shop.latitude <= 90
+    && shop.longitude >= -180 && shop.longitude <= 180;
+}
+
+function distanceInKilometers(from, to) {
+  // Haversine ranks stored shop coordinates locally without sending location data to a third party.
+  const toRadians = (degrees) => degrees * Math.PI / 180;
+  const latitudeDifference = toRadians(to.latitude - from.latitude);
+  const longitudeDifference = toRadians(to.longitude - from.longitude);
+  const latitudeFrom = toRadians(from.latitude);
+  const latitudeTo = toRadians(to.latitude);
+  const haversine = Math.sin(latitudeDifference / 2) ** 2
+    + Math.cos(latitudeFrom) * Math.cos(latitudeTo) * Math.sin(longitudeDifference / 2) ** 2;
+  const clampedHaversine = Math.min(1, Math.max(0, haversine));
+  return 6371 * 2 * Math.atan2(Math.sqrt(clampedHaversine), Math.sqrt(1 - clampedHaversine));
+}
+
+function googleMapsUrl(shop) {
+  const query = hasShopCoordinates(shop)
+    ? `${shop.latitude},${shop.longitude}`
+    : shop.address;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+function requestDeviceLocation(onSuccess, onError) {
+  if (!navigator.geolocation) {
+    onError("error.location.unsupported");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    const location = { latitude: coords.latitude, longitude: coords.longitude };
+    if (!hasShopCoordinates(location)) {
+      onError("error.location.unavailable");
+      return;
+    }
+    onSuccess(location);
+  }, (error) => {
+    onError(error.code === 1
+      ? "error.location.permission"
+      : error.code === 3 ? "error.location.timeout" : "error.location.unavailable");
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
 }
 
 for (const select of machineTypeCounts) {
@@ -180,8 +258,18 @@ function beginShopEdit(shop) {
   document.querySelector("#machine-count-big").value = String(shop.bigMachineCount ?? 0);
   document.querySelector("#machine-count-standard").value = String(shop.standardMachineCount ?? 0);
   document.querySelector("#machine-count-mini").value = String(shop.miniMachineCount ?? 0);
+  document.querySelector("#shop-latitude").value = Number.isFinite(shop.latitude) ? String(shop.latitude) : "";
+  document.querySelector("#shop-longitude").value = Number.isFinite(shop.longitude) ? String(shop.longitude) : "";
   document.querySelector("#operator-type").value = shop.operatorType || "";
-  document.querySelector("#shop-products").value = shop.products;
+  document.querySelector("#shop-has-staff").value = typeof shop.hasStaff === "boolean"
+    ? shop.hasStaff ? "yes" : "no" : "";
+  const productParts = splitProducts(shop.products);
+  for (const checkbox of shopForm.querySelectorAll('input[name="products"]')) {
+    checkbox.checked = productParts.includes(checkbox.value);
+  }
+  document.querySelector("#shop-products-other").value = productParts
+    .filter((product) => !shopProductOptions.some(([value]) => value === product))
+    .join(", ");
   document.querySelector("#electronic-payment").value = shop.electronicPayment ? "yes" : "no";
   document.querySelector("#facebook-account").value = shop.facebookAccount || "";
   document.querySelector("#instagram-account").value = shop.instagramAccount || "";
@@ -359,6 +447,10 @@ function parseStoreData(storeKey, text) {
       (shop.facebookAccount === undefined || (typeof shop.facebookAccount === "string" && shop.facebookAccount.length <= 200)) &&
       (shop.instagramAccount === undefined || (typeof shop.instagramAccount === "string" && shop.instagramAccount.length <= 200)) &&
       (shop.chargerRentalAvailable === undefined || shop.chargerRentalAvailable === null || typeof shop.chargerRentalAvailable === "boolean") &&
+      (shop.hasStaff === undefined || shop.hasStaff === null || typeof shop.hasStaff === "boolean") &&
+      ((shop.latitude === undefined || shop.latitude === null) && (shop.longitude === undefined || shop.longitude === null)
+        || Number.isFinite(shop.latitude) && shop.latitude >= -90 && shop.latitude <= 90
+          && Number.isFinite(shop.longitude) && shop.longitude >= -180 && shop.longitude <= 180) &&
       typeof shop.products === "string" &&
       typeof shop.electronicPayment === "boolean" &&
       (shop.tags === undefined || (Array.isArray(shop.tags) && shop.tags.every((tag) => typeof tag === "string"))) &&
@@ -378,6 +470,9 @@ function parseStoreData(storeKey, text) {
     }
     return parsed.shops.map((shop) => ({
       ...shop,
+      hasStaff: typeof shop.hasStaff === "boolean" ? shop.hasStaff : null,
+      latitude: Number.isFinite(shop.latitude) ? shop.latitude : null,
+      longitude: Number.isFinite(shop.longitude) ? shop.longitude : null,
       tags: shop.tags || [],
       photos: shop.photos || []
     }));
@@ -760,7 +855,13 @@ function renderShopCard(shop, extraClass, options = {}) {
 
   const address = document.createElement("p");
   address.className = "shop-address";
-  address.textContent = shop.address;
+  const mapLink = document.createElement("a");
+  mapLink.href = googleMapsUrl(shop);
+  mapLink.target = "_blank";
+  mapLink.rel = "noopener noreferrer";
+  mapLink.textContent = shop.address;
+  mapLink.setAttribute("aria-label", t("shop.map.aria", { address: shop.address }));
+  address.append(mapLink);
 
   const details = document.createElement("div");
   details.className = "shop-tags";
@@ -790,13 +891,19 @@ function renderShopCard(shop, extraClass, options = {}) {
   if (shop.chargerRentalAvailable !== null && shop.chargerRentalAvailable !== undefined) {
     details.append(makeTag(t(shop.chargerRentalAvailable ? "shop.charger.yes" : "shop.charger.no"), "tag-muted"));
   }
+  const staffKey = typeof shop.hasStaff !== "boolean"
+    ? "shop.staff.unknown" : shop.hasStaff ? "shop.staff.yes" : "shop.staff.no";
+  details.append(makeTag(t(staffKey), "tag-muted"));
+  if (Number.isFinite(options.distanceKm)) {
+    details.append(makeTag(t("shop.distance", { distance: options.distanceKm.toFixed(1) }), "tag-purple"));
+  }
   for (const tag of shop.tags) details.append(makeTag(translatedTag(tag), "tag-pink"));
 
   const products = document.createElement("p");
   products.className = "shop-products";
   const label = document.createElement("strong");
   label.textContent = t("shop.products");
-  products.append(label, document.createTextNode(shop.products));
+  products.append(label, document.createTextNode(splitProducts(shop.products).map(productLabel).join(", ")));
 
   const socialAccounts = [];
   if (shop.facebookAccount) socialAccounts.push(t("shop.facebook", { account: shop.facebookAccount }));
@@ -873,22 +980,40 @@ function renderShopCard(shop, extraClass, options = {}) {
 
 function renderShopDirectory() {
   const query = searchQuery.value.trim().toLocaleLowerCase();
+  const locationQuery = filterLocation.value.trim().toLocaleLowerCase();
   const openValue = filterOpen.value;
   const paymentValue = filterPayment.value;
   const machinesValue = filterMachines.value;
   const tagValue = filterTag.value;
-  const results = shops.filter((shop) => {
-    const matchesText = !query || [shop.name, shop.address, shop.products, ...shop.tags]
+  const staffValue = filterStaff.value;
+  let results = shops.filter((shop) => {
+    const matchesText = !query || [shop.name, shop.address, ...productSearchTerms(shop.products), ...shop.tags]
       .some((value) => value.toLocaleLowerCase().includes(query));
+    const matchesLocation = !locationQuery || shop.address.toLocaleLowerCase().includes(locationQuery);
     const matchesOpen = openValue === "any" || shop.open24Hours === (openValue === "yes");
     const matchesPayment = paymentValue === "any" || shop.electronicPayment === (paymentValue === "yes");
     const matchesMachines = machinesValue === "any" || shop.machineCount === Number(machinesValue);
     const matchesTag = tagValue === "any" || shop.tags.includes(tagValue);
-    return matchesText && matchesOpen && matchesPayment && matchesMachines && matchesTag;
+    const matchesStaff = staffValue === "any" || shop.hasStaff === (staffValue === "yes");
+    return matchesText && matchesLocation && matchesOpen && matchesPayment && matchesMachines && matchesTag && matchesStaff;
   });
 
+  let cards;
+  if (nearbyLocation) {
+    const rankedShops = results
+      .filter(hasShopCoordinates)
+      .map((shop) => ({ shop, distanceKm: distanceInKilometers(nearbyLocation, shop) }))
+      .sort((left, right) => left.distanceKm - right.distanceKm || left.shop.name.localeCompare(right.shop.name));
+    results = rankedShops.map(({ shop }) => shop);
+    cards = rankedShops.map(({ shop, distanceKm }) => renderShopCard(shop, "", { distanceKm }));
+    setMessage(locationSearchStatus, msg("search.nearby.sorted"), false);
+  } else {
+    cards = results.map((shop) => renderShopCard(shop));
+    setMessage(locationSearchStatus, "", false);
+  }
+  clearNearbyButton.hidden = !nearbyLocation;
   const list = document.querySelector("#shop-list");
-  list.replaceChildren(...results.map((shop) => renderShopCard(shop)));
+  list.replaceChildren(...cards);
   document.querySelector("#result-count").textContent = t("shop.count", { count: results.length });
   const empty = document.querySelector("#empty-state");
   empty.hidden = results.length > 0;
@@ -907,7 +1032,7 @@ function renderHotProducts() {
   const results = shops.filter((shop) => {
     const matchingHotTags = shop.tags.filter((tag) => hotTags.includes(tag));
     const matchesTag = tagFilter === "any" ? matchingHotTags.length > 0 : matchingHotTags.includes(tagFilter);
-    const matchesText = !query || [shop.name, shop.address, shop.products, ...shop.tags]
+    const matchesText = !query || [shop.name, shop.address, ...productSearchTerms(shop.products), ...shop.tags]
       .some((value) => value.toLocaleLowerCase().includes(query));
     return matchesTag && matchesText;
   });
@@ -1647,7 +1772,11 @@ shopForm.addEventListener("submit", async (event) => {
     const formData = new FormData(shopForm);
     const name = String(formData.get("name")).trim();
     const address = String(formData.get("address")).trim();
-    const products = String(formData.get("products")).trim();
+    const selectedProducts = formData.getAll("products").map(String);
+    const otherProducts = String(formData.get("otherProducts") || "").trim();
+    const products = [...selectedProducts, otherProducts].filter(Boolean).join(", ");
+    const latitudeValue = String(formData.get("latitude") || "").trim();
+    const longitudeValue = String(formData.get("longitude") || "").trim();
     const customTags = document.querySelector("#custom-tags").value
       .split(/[，,]/)
       .map((tag) => tag.trim())
@@ -1656,8 +1785,19 @@ shopForm.addEventListener("submit", async (event) => {
     if (tags.length > 10 || tags.some((tag) => tag.length > 30)) {
       throw new Error(t("error.tags"));
     }
-    if (!name || !address || !products) {
+    if (!name || !address) {
       throw new Error(t("error.shopRequired"));
+    }
+    if (!products) throw new Error(t("error.productsRequired"));
+    if (products.length > 1000) throw new Error(t("error.productsTooLong"));
+    if (Boolean(latitudeValue) !== Boolean(longitudeValue)) {
+      throw new Error(t("error.coordinatesPair"));
+    }
+    const latitude = latitudeValue ? Number(latitudeValue) : null;
+    const longitude = longitudeValue ? Number(longitudeValue) : null;
+    if (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)
+      || longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) {
+      throw new Error(t("error.coordinatesRange"));
     }
     const bigMachineCount = Number(formData.get("bigMachineCount"));
     const standardMachineCount = Number(formData.get("standardMachineCount"));
@@ -1671,12 +1811,15 @@ shopForm.addEventListener("submit", async (event) => {
       id: shopBeingEdited?.id || createId(),
       name,
       address,
+      latitude,
+      longitude,
       open24Hours: formData.get("open24Hours") === "yes",
       machineCount,
       bigMachineCount,
       standardMachineCount,
       miniMachineCount,
       products,
+      hasStaff: formData.get("hasStaff") === "yes",
       tags,
       photos: photoInput.files.length
         ? await getSelectedPhotos(photoInput.files)
@@ -2029,12 +2172,38 @@ for (const filter of [searchQuery, filterOpen, filterPayment, filterMachines, fi
   filter.addEventListener("input", renderShopDirectory);
   filter.addEventListener("change", renderShopDirectory);
 }
+for (const filter of [filterLocation, filterStaff]) {
+  filter.addEventListener("input", renderShopDirectory);
+  filter.addEventListener("change", renderShopDirectory);
+}
+searchNearbyButton.addEventListener("click", () => {
+  requestDeviceLocation((location) => {
+    nearbyLocation = location;
+    renderShopDirectory();
+  }, (messageKey) => {
+    setMessage(locationSearchStatus, msg(messageKey), true);
+  });
+});
+clearNearbyButton.addEventListener("click", () => {
+  nearbyLocation = null;
+  renderShopDirectory();
+  searchNearbyButton.focus();
+});
 for (const filter of [hotQuery, hotTagFilter]) {
   filter.addEventListener("input", renderHotProducts);
   filter.addEventListener("change", renderHotProducts);
 }
 document.querySelector("#provider-query").addEventListener("input", renderProviders);
 photoInput.addEventListener("change", renderPhotoPreview);
+document.querySelector("#shop-use-current-location").addEventListener("click", () => {
+  requestDeviceLocation((location) => {
+    document.querySelector("#shop-latitude").value = location.latitude.toFixed(6);
+    document.querySelector("#shop-longitude").value = location.longitude.toFixed(6);
+    setMessage(shopLocationStatus, msg("field.coordinates.captured"), false);
+  }, (messageKey) => {
+    setMessage(shopLocationStatus, msg(messageKey), true);
+  });
+});
 
 for (const button of document.querySelectorAll("[data-maintenance-tab]")) {
   button.addEventListener("click", () => {
@@ -2052,10 +2221,13 @@ for (const button of document.querySelectorAll("[data-maintenance-tab]")) {
 
 document.querySelector("#clear-filters").addEventListener("click", () => {
   searchQuery.value = "";
+  filterLocation.value = "";
   filterOpen.value = "any";
   filterPayment.value = "any";
   filterMachines.value = "any";
   filterTag.value = "any";
+  filterStaff.value = "any";
+  nearbyLocation = null;
   renderShopDirectory();
   searchQuery.focus();
 });

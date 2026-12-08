@@ -523,7 +523,7 @@ p {
 
 .filter-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 9px;
 }
 
@@ -536,6 +536,18 @@ p {
   min-height: 40px;
   padding: 7px 8px;
   font-size: 0.77rem;
+}
+
+.nearby-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.nearby-controls .form-status {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .clear-filters {
@@ -707,8 +719,15 @@ p {
   overflow-wrap: anywhere;
 }
 
+.shop-address a {
+  color: inherit;
+  text-decoration-color: #b7aecb;
+  text-underline-offset: 3px;
+}
+
 .shop-tags,
-.tag-choices {
+.tag-choices,
+.product-choices {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -952,7 +971,8 @@ p {
   font-weight: 750;
 }
 
-.tag-choices label {
+.tag-choices label,
+.product-choices label {
   display: inline-flex;
   min-height: 34px;
   align-items: center;
@@ -966,8 +986,16 @@ p {
   font-weight: 700;
 }
 
-.tag-choices input {
+.tag-choices input,
+.product-choices input {
   accent-color: var(--pink);
+}
+
+/* Keep the optional latitude and longitude paired for reliable nearest-shop sorting. */
+.coordinate-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
 }
 
 .photo-preview {
@@ -1357,7 +1385,8 @@ p {
 
   .filter-row,
   .field-row,
-  .machine-count-grid {
+  .machine-count-grid,
+  .coordinate-grid {
     grid-template-columns: 1fr;
   }
 

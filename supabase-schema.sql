@@ -47,12 +47,15 @@ create table if not exists public.shops (
   id text primary key,
   name text not null check (char_length(btrim(name)) between 1 and 120),
   address text not null check (char_length(btrim(address)) between 1 and 240),
+  latitude double precision,
+  longitude double precision,
   open_24_hours boolean not null,
   machine_count integer not null check (machine_count between 1 and 100),
   big_machine_count integer check (big_machine_count between 0 and 100),
   standard_machine_count integer check (standard_machine_count between 0 and 100),
   mini_machine_count integer check (mini_machine_count between 0 and 100),
   products text not null check (char_length(btrim(products)) between 1 and 1000),
+  has_staff boolean,
   electronic_payment boolean not null,
   operator_type text check (operator_type in (
     'venue_operator_only',
@@ -73,11 +76,18 @@ create table if not exists public.shops (
   status text not null default 'approved' check (status in ('pending', 'approved', 'rejected')),
   submitted_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
-  check (cardinality(tags) <= 10)
+  check (cardinality(tags) <= 10),
+  constraint shops_coordinates_pair_check check ((latitude is null) = (longitude is null)),
+  constraint shops_latitude_check check (latitude is null or latitude between -90 and 90),
+  constraint shops_longitude_check check (longitude is null or longitude between -180 and 180)
 );
 
 alter table public.shops add column if not exists status text not null default 'approved';
 alter table public.shops add column if not exists submitted_by uuid references auth.users(id) on delete set null;
+-- Coordinates support distance sorting; nullable columns preserve existing shops.
+alter table public.shops add column if not exists latitude double precision;
+alter table public.shops add column if not exists longitude double precision;
+alter table public.shops add column if not exists has_staff boolean;
 alter table public.shops add column if not exists big_machine_count integer;
 alter table public.shops add column if not exists standard_machine_count integer;
 alter table public.shops add column if not exists mini_machine_count integer;
@@ -85,6 +95,15 @@ alter table public.shops add column if not exists operator_type text;
 alter table public.shops add column if not exists facebook_account text not null default '';
 alter table public.shops add column if not exists instagram_account text not null default '';
 alter table public.shops add column if not exists charger_rental_available boolean;
+alter table public.shops drop constraint if exists shops_coordinates_pair_check;
+alter table public.shops add constraint shops_coordinates_pair_check
+  check ((latitude is null) = (longitude is null));
+alter table public.shops drop constraint if exists shops_latitude_check;
+alter table public.shops add constraint shops_latitude_check
+  check (latitude is null or latitude between -90 and 90);
+alter table public.shops drop constraint if exists shops_longitude_check;
+alter table public.shops add constraint shops_longitude_check
+  check (longitude is null or longitude between -180 and 180);
 alter table public.shops drop constraint if exists shops_status_check;
 alter table public.shops add constraint shops_status_check
   check (status in ('pending', 'approved', 'rejected'));
