@@ -46,6 +46,20 @@
   }
 
   function mapShop(row) {
+    const machineCount = Number(row.machine_count);
+    const machineCountRange = row.machine_count_range || (
+      machineCount < 5 ? "under-5" :
+      machineCount <= 10 ? "5-10" :
+      machineCount <= 20 ? "10-20" :
+      machineCount <= 30 ? "20-30" : "30-plus"
+    );
+    const machineTypes = Array.isArray(row.machine_types) && row.machine_types.length
+      ? row.machine_types
+      : [
+          row.big_machine_count > 0 ? "big" : null,
+          row.standard_machine_count > 0 ? "standard" : null,
+          row.mini_machine_count > 0 ? "mini" : null
+        ].filter(Boolean);
     return {
       id: row.id,
       name: row.name,
@@ -53,7 +67,9 @@
       latitude: row.latitude === null || row.latitude === undefined ? null : Number(row.latitude),
       longitude: row.longitude === null || row.longitude === undefined ? null : Number(row.longitude),
       open24Hours: row.open_24_hours,
-      machineCount: row.machine_count,
+      machineCount,
+      machineCountRange,
+      machineTypes,
       bigMachineCount: row.big_machine_count,
       standardMachineCount: row.standard_machine_count,
       miniMachineCount: row.mini_machine_count,
@@ -224,6 +240,18 @@
   }
 
   function shopRow(shop) {
+    // Older JSON files have exact counts but no range or selected machine types.
+    const machineCountRange = shop.machineCountRange || (
+      shop.machineCount < 5 ? "under-5" :
+      shop.machineCount <= 10 ? "5-10" :
+      shop.machineCount <= 20 ? "10-20" :
+      shop.machineCount <= 30 ? "20-30" : "30-plus"
+    );
+    const machineTypes = shop.machineTypes || [
+      shop.bigMachineCount > 0 ? "big" : null,
+      shop.standardMachineCount > 0 ? "standard" : null,
+      shop.miniMachineCount > 0 ? "mini" : null
+    ].filter(Boolean);
     return {
       id: shop.id,
       name: shop.name,
@@ -233,10 +261,12 @@
       longitude: shop.longitude ?? null,
       open_24_hours: shop.open24Hours,
       machine_count: shop.machineCount,
+      machine_count_range: machineCountRange,
+      machine_types: machineTypes,
       big_machine_count: shop.bigMachineCount ?? null,
       standard_machine_count: shop.standardMachineCount ?? null,
       mini_machine_count: shop.miniMachineCount ?? null,
-      products: shop.products,
+      products: shop.products || "",
       has_staff: typeof shop.hasStaff === "boolean" ? shop.hasStaff : null,
       electronic_payment: shop.electronicPayment,
       operator_type: shop.operatorType || null,

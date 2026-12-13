@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 180" fill="none">
+  <!-- Decorative arcade illustration, shared by headings and empty states. -->
+  <ellipse cx="112" cy="163" rx="76" ry="9" fill="#ddd4f7"/>
+  <circle cx="108" cy="83" r="73" fill="#f3edff"/>
+  <circle cx="42" cy="50" r="7" fill="#fbd5e7"/>
+  <circle cx="183" cy="112" r="9" fill="#e1f4a1"/>
+  <path d="M171 27v16m-8-8h16M35 113v12m-6-6h12" stroke="#f59bc4" stroke-width="3" stroke-linecap="round"/>
+  <path d="M65 36a11 11 0 0 1 11-11h70a11 11 0 0 1 11 11v113a10 10 0 0 1-10 10H75a10 10 0 0 1-10-10V36Z" fill="#a88bf3" stroke="#7655df" stroke-width="3"/>
+  <path d="M65 43h92v88H65z" fill="#fff" stroke="#7655df" stroke-width="3"/>
+  <path d="M74 52h74v69H74z" fill="#e9f8f3"/>
+  <path d="M111 53v18m-10 3 10-4 10 4m-20 0-5 12 7-4m18-8 5 12-7-4" stroke="#7655df" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M77 107c9-8 16-7 23-2 8-7 18-7 26 0 7-4 14-4 20 1v15H77v-14Z" fill="#d9c8fb"/>
+  <circle cx="96" cy="100" r="13" fill="#ffc9de"/>
+  <circle cx="87" cy="89" r="5" fill="#ffc9de"/>
+  <circle cx="105" cy="89" r="5" fill="#ffc9de"/>
+  <circle cx="92" cy="99" r="1.5" fill="#66507b"/>
+  <circle cx="100" cy="99" r="1.5" fill="#66507b"/>
+  <path d="M94 104q2 2 4 0" stroke="#66507b" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="127" cy="106" r="12" fill="#f6dc76"/>
+  <circle cx="123" cy="105" r="1.5" fill="#66507b"/>
+  <circle cx="131" cy="105" r="1.5" fill="#66507b"/>
+  <path d="M125 110q2 2 4 0" stroke="#66507b" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M65 131h92v18a10 10 0 0 1-10 10H75a10 10 0 0 1-10-10v-18Z" fill="#f7b7d5" stroke="#7655df" stroke-width="3"/>
+  <rect x="78" y="139" width="31" height="10" rx="3" fill="#7655df"/>
+  <circle cx="137" cy="142" r="5" fill="#d7f45a" stroke="#7655df" stroke-width="2"/>
+  <path d="M76 25h70" stroke="#7655df" stroke-width="3" stroke-linecap="round"/>
+</svg>

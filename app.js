@@ -79,37 +79,45 @@ let authSignupMode = false;
 const profileForm = document.querySelector("#profile-form");
 const messageStatus = document.querySelector("#message-status");
 
-const machineTypeCounts = [
-  document.querySelector("#machine-count-big"),
-  document.querySelector("#machine-count-standard"),
-  document.querySelector("#machine-count-mini")
+const machineCountRanges = [
+  ["under-5", "machineRange.under5"],
+  ["5-10", "machineRange.5to10"],
+  ["10-20", "machineRange.10to20"],
+  ["20-30", "machineRange.20to30"],
+  ["30-plus", "machineRange.30up"]
 ];
-for (const select of machineTypeCounts) {
-  const zeroOption = document.createElement("option");
-  zeroOption.value = "0";
-  zeroOption.textContent = "0";
-  select.append(zeroOption);
-}
-for (let count = 1; count <= 100; count += 1) {
-  for (const select of machineTypeCounts) {
-    const option = document.createElement("option");
-    option.value = String(count);
-    option.textContent = String(count);
-    select.append(option);
-  }
-
+for (const [value, translationKey] of machineCountRanges) {
   const filterOption = document.createElement("option");
-  filterOption.value = String(count);
-  filterOption.textContent = String(count);
+  filterOption.value = value;
+  filterOption.dataset.i18n = translationKey;
+  filterOption.textContent = t(translationKey);
   filterMachines.append(filterOption);
 }
 
-function machineTypeTotal() {
-  return machineTypeCounts.reduce((total, select) => total + Number(select.value), 0);
+function machineCountRangeFromCount(count) {
+  if (!Number.isInteger(count) || count < 1) return "under-5";
+  if (count < 5) return "under-5";
+  if (count <= 10) return "5-10";
+  if (count <= 20) return "10-20";
+  if (count <= 30) return "20-30";
+  return "30-plus";
 }
 
-function updateMachineTotal() {
-  document.querySelector("#machine-total").textContent = String(machineTypeTotal());
+function machineCountRangeLabel(shop) {
+  const range = shop.machineCountRange || machineCountRangeFromCount(shop.machineCount);
+  const translationKey = machineCountRanges.find(([value]) => value === range)?.[1];
+  return translationKey ? t(translationKey) : t("machineRange.unknown");
+}
+
+function machineTypesForShop(shop) {
+  // Infer legacy shop types while the JSON or Supabase migration keeps existing records compatible.
+  if (Array.isArray(shop.machineTypes) && shop.machineTypes.length) return shop.machineTypes;
+  const legacyTypes = [
+    Number(shop.bigMachineCount) > 0 ? "big" : null,
+    Number(shop.standardMachineCount) > 0 ? "standard" : null,
+    Number(shop.miniMachineCount) > 0 ? "mini" : null
+  ].filter(Boolean);
+  return legacyTypes;
 }
 
 function splitProducts(products) {
@@ -171,10 +179,6 @@ function requestDeviceLocation(onSuccess, onError) {
   }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
 }
 
-for (const select of machineTypeCounts) {
-  select.addEventListener("change", updateMachineTotal);
-}
-updateMachineTotal();
 
 function setMessage(element, message, isError) {
   messageStatuses.set(element, { message, isError });
@@ -255,9 +259,11 @@ function beginShopEdit(shop) {
   document.querySelector("#shop-name").value = shop.name;
   document.querySelector("#shop-address").value = shop.address;
   document.querySelector("#open-24").value = shop.open24Hours ? "yes" : "no";
-  document.querySelector("#machine-count-big").value = String(shop.bigMachineCount ?? 0);
-  document.querySelector("#machine-count-standard").value = String(shop.standardMachineCount ?? 0);
-  document.querySelector("#machine-count-mini").value = String(shop.miniMachineCount ?? 0);
+  document.querySelector("#machine-count-range").value =
+    shop.machineCountRange || machineCountRangeFromCount(shop.machineCount);
+  for (const checkbox of shopForm.querySelectorAll('input[name="machineTypes"]')) {
+    checkbox.checked = machineTypesForShop(shop).includes(checkbox.value);
+  }
   document.querySelector("#shop-latitude").value = Number.isFinite(shop.latitude) ? String(shop.latitude) : "";
   document.querySelector("#shop-longitude").value = Number.isFinite(shop.longitude) ? String(shop.longitude) : "";
   document.querySelector("#operator-type").value = shop.operatorType || "";
@@ -284,7 +290,6 @@ function beginShopEdit(shop) {
   document.querySelector("#custom-tags").value = (shop.tags || [])
     .filter((tag) => !knownTags.has(tag))
     .join(", ");
-  updateMachineTotal();
   renderPhotoPreview();
   updateShopFormMode();
   viewButtons.find((button) => button.dataset.viewTarget === "add").click();
@@ -293,7 +298,6 @@ function beginShopEdit(shop) {
 function cancelShopEdit() {
   editingShop = null;
   shopForm.reset();
-  updateMachineTotal();
   renderPhotoPreview();
   updateShopFormMode();
   setMessage(formStatus, "", false);
@@ -437,7 +441,10 @@ function parseStoreData(storeKey, text) {
       typeof shop.open24Hours === "boolean" &&
       Number.isInteger(shop.machineCount) &&
       shop.machineCount >= 1 &&
-      shop.machineCount <= 100 &&
+      (shop.machineCountRange === undefined || machineCountRanges.some(([value]) => value === shop.machineCountRange)) &&
+      (shop.machineTypes === undefined || (Array.isArray(shop.machineTypes)
+        && shop.machineTypes.length <= 3
+        && shop.machineTypes.every((value) => ["big", "standard", "mini"].includes(value)))) &&
       ["bigMachineCount", "standardMachineCount", "miniMachineCount"].every((key) =>
         shop[key] === undefined || shop[key] === null ||
         (Number.isInteger(shop[key]) && shop[key] >= 0 && shop[key] <= 100)
@@ -451,7 +458,7 @@ function parseStoreData(storeKey, text) {
       ((shop.latitude === undefined || shop.latitude === null) && (shop.longitude === undefined || shop.longitude === null)
         || Number.isFinite(shop.latitude) && shop.latitude >= -90 && shop.latitude <= 90
           && Number.isFinite(shop.longitude) && shop.longitude >= -180 && shop.longitude <= 180) &&
-      typeof shop.products === "string" &&
+      (shop.products === undefined || typeof shop.products === "string") &&
       typeof shop.electronicPayment === "boolean" &&
       (shop.tags === undefined || (Array.isArray(shop.tags) && shop.tags.every((tag) => typeof tag === "string"))) &&
       (shop.photos === undefined || (
@@ -867,17 +874,17 @@ function renderShopCard(shop, extraClass, options = {}) {
   details.className = "shop-tags";
   details.append(
     makeTag(t(shop.open24Hours ? "shop.hours.open" : "shop.hours.closed"), shop.open24Hours ? "tag-purple" : "tag-muted"),
-    makeTag(t("shop.machines", { count: shop.machineCount }), "tag-lime"),
+    makeTag(t("shop.machineRange", { range: machineCountRangeLabel(shop) }), "tag-lime"),
     makeTag(t(shop.electronicPayment ? "shop.payment.yes" : "shop.payment.no"), "tag-muted")
   );
-  const machineTypes = [
-    ["bigMachineCount", "shop.machine.big"],
-    ["standardMachineCount", "shop.machine.standard"],
-    ["miniMachineCount", "shop.machine.mini"]
-  ];
-  for (const [property, translationKey] of machineTypes) {
-    if (Number.isInteger(shop[property])) {
-      details.append(makeTag(t(translationKey, { count: shop[property] }), "tag-purple"));
+  const machineTypeTranslation = {
+    big: "machines.type.big",
+    standard: "machines.type.standard",
+    mini: "machines.type.mini"
+  };
+  for (const machineType of machineTypesForShop(shop)) {
+    if (machineTypeTranslation[machineType]) {
+      details.append(makeTag(t(machineTypeTranslation[machineType]), "tag-purple"));
     }
   }
   const operatorTranslation = {
@@ -903,7 +910,8 @@ function renderShopCard(shop, extraClass, options = {}) {
   products.className = "shop-products";
   const label = document.createElement("strong");
   label.textContent = t("shop.products");
-  products.append(label, document.createTextNode(splitProducts(shop.products).map(productLabel).join(", ")));
+  const productNames = splitProducts(shop.products).map(productLabel).join(", ");
+  if (productNames) products.append(label, document.createTextNode(productNames));
 
   const socialAccounts = [];
   if (shop.facebookAccount) socialAccounts.push(t("shop.facebook", { account: shop.facebookAccount }));
@@ -915,7 +923,9 @@ function renderShopCard(shop, extraClass, options = {}) {
     return paragraph;
   });
 
-  card.append(title, address, details, products, ...socialDetails);
+  card.append(title, address, details);
+  if (productNames) card.append(products);
+  card.append(...socialDetails);
   if (cloudConfigured && options.showFavorite !== false) {
     const favoriteStatus = document.createElement("p");
     favoriteStatus.className = "form-status";
@@ -992,7 +1002,8 @@ function renderShopDirectory() {
     const matchesLocation = !locationQuery || shop.address.toLocaleLowerCase().includes(locationQuery);
     const matchesOpen = openValue === "any" || shop.open24Hours === (openValue === "yes");
     const matchesPayment = paymentValue === "any" || shop.electronicPayment === (paymentValue === "yes");
-    const matchesMachines = machinesValue === "any" || shop.machineCount === Number(machinesValue);
+    const shopRange = shop.machineCountRange || machineCountRangeFromCount(shop.machineCount);
+    const matchesMachines = machinesValue === "any" || shopRange === machinesValue;
     const matchesTag = tagValue === "any" || shop.tags.includes(tagValue);
     const matchesStaff = staffValue === "any" || shop.hasStaff === (staffValue === "yes");
     return matchesText && matchesLocation && matchesOpen && matchesPayment && matchesMachines && matchesTag && matchesStaff;
@@ -1775,6 +1786,7 @@ shopForm.addEventListener("submit", async (event) => {
     const selectedProducts = formData.getAll("products").map(String);
     const otherProducts = String(formData.get("otherProducts") || "").trim();
     const products = [...selectedProducts, otherProducts].filter(Boolean).join(", ");
+    const machineTypes = [...new Set(formData.getAll("machineTypes").map(String))];
     const latitudeValue = String(formData.get("latitude") || "").trim();
     const longitudeValue = String(formData.get("longitude") || "").trim();
     const customTags = document.querySelector("#custom-tags").value
@@ -1788,8 +1800,8 @@ shopForm.addEventListener("submit", async (event) => {
     if (!name || !address) {
       throw new Error(t("error.shopRequired"));
     }
-    if (!products) throw new Error(t("error.productsRequired"));
     if (products.length > 1000) throw new Error(t("error.productsTooLong"));
+    if (!machineTypes.length) throw new Error(t("error.machineTypesRequired"));
     if (Boolean(latitudeValue) !== Boolean(longitudeValue)) {
       throw new Error(t("error.coordinatesPair"));
     }
@@ -1799,13 +1811,17 @@ shopForm.addEventListener("submit", async (event) => {
       || longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) {
       throw new Error(t("error.coordinatesRange"));
     }
-    const bigMachineCount = Number(formData.get("bigMachineCount"));
-    const standardMachineCount = Number(formData.get("standardMachineCount"));
-    const miniMachineCount = Number(formData.get("miniMachineCount"));
-    const machineCount = bigMachineCount + standardMachineCount + miniMachineCount;
-    if (machineCount < 1 || machineCount > 100) {
-      throw new Error(t("error.machineCountTotal"));
+    const machineCountRange = String(formData.get("machineCountRange"));
+    if (!machineCountRanges.some(([value]) => value === machineCountRange)) {
+      throw new Error(t("error.machineRangeRequired"));
     }
+    const machineCount = {
+      "under-5": 4,
+      "5-10": 10,
+      "10-20": 20,
+      "20-30": 30,
+      "30-plus": 30
+    }[machineCountRange];
 
     const newShop = {
       id: shopBeingEdited?.id || createId(),
@@ -1815,9 +1831,11 @@ shopForm.addEventListener("submit", async (event) => {
       longitude,
       open24Hours: formData.get("open24Hours") === "yes",
       machineCount,
-      bigMachineCount,
-      standardMachineCount,
-      miniMachineCount,
+      machineCountRange,
+      machineTypes,
+      bigMachineCount: null,
+      standardMachineCount: null,
+      miniMachineCount: null,
       products,
       hasStaff: formData.get("hasStaff") === "yes",
       tags,
@@ -1856,7 +1874,6 @@ shopForm.addEventListener("submit", async (event) => {
     }
     editingShop = null;
     shopForm.reset();
-    updateMachineTotal();
     renderPhotoPreview();
     updateShopFormMode();
     renderAll();

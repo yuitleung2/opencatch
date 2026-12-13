@@ -50,11 +50,13 @@ create table if not exists public.shops (
   latitude double precision,
   longitude double precision,
   open_24_hours boolean not null,
-  machine_count integer not null check (machine_count between 1 and 100),
+  machine_count integer not null check (machine_count >= 1),
+  machine_count_range text check (machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus')),
   big_machine_count integer check (big_machine_count between 0 and 100),
   standard_machine_count integer check (standard_machine_count between 0 and 100),
   mini_machine_count integer check (mini_machine_count between 0 and 100),
-  products text not null check (char_length(btrim(products)) between 1 and 1000),
+  products text not null default '' check (char_length(products) <= 1000),
+  machine_types text[] not null default '{}',
   has_staff boolean,
   electronic_payment boolean not null,
   operator_type text check (operator_type in (
@@ -91,6 +93,47 @@ alter table public.shops add column if not exists has_staff boolean;
 alter table public.shops add column if not exists big_machine_count integer;
 alter table public.shops add column if not exists standard_machine_count integer;
 alter table public.shops add column if not exists mini_machine_count integer;
+alter table public.shops add column if not exists machine_count_range text;
+alter table public.shops add column if not exists machine_types text[];
+alter table public.shops alter column machine_types set default '{}';
+update public.shops set machine_types = '{}' where machine_types is null;
+alter table public.shops alter column machine_types set not null;
+alter table public.shops alter column products set default '';
+alter table public.shops drop constraint if exists shops_products_check;
+alter table public.shops add constraint shops_products_check
+  check (char_length(products) <= 1000);
+alter table public.shops drop constraint if exists shops_machine_types_check;
+alter table public.shops add constraint shops_machine_types_check
+  check (
+    cardinality(machine_types) <= 3
+    and array_position(machine_types, null) is null
+    and machine_types <@ array['big', 'standard', 'mini']::text[]
+  );
+alter table public.shops drop constraint if exists shops_machine_count_range_check;
+alter table public.shops add constraint shops_machine_count_range_check
+  check (machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus'));
+alter table public.shops drop constraint if exists shops_machine_count_check;
+alter table public.shops add constraint shops_machine_count_check
+  check (machine_count >= 1);
+-- Backfill the range for existing shops, preserving the original exact count for compatibility.
+update public.shops
+set machine_count_range =
+  case
+    when machine_count < 5 then 'under-5'
+    when machine_count <= 10 then '5-10'
+    when machine_count <= 20 then '10-20'
+    when machine_count <= 30 then '20-30'
+    else '30-plus'
+  end
+where machine_count_range is null;
+-- Infer machine types from legacy category counts; the shop form stores the selected types directly.
+update public.shops
+set machine_types = array_remove(array[
+  case when coalesce(big_machine_count, 0) > 0 then 'big' end,
+  case when coalesce(standard_machine_count, 0) > 0 then 'standard' end,
+  case when coalesce(mini_machine_count, 0) > 0 then 'mini' end
+], null)
+where cardinality(machine_types) = 0;
 alter table public.shops add column if not exists operator_type text;
 alter table public.shops add column if not exists facebook_account text not null default '';
 alter table public.shops add column if not exists instagram_account text not null default '';
@@ -428,18 +471,17 @@ create policy "Users submit pending shops" on public.shops
     )
     and char_length(btrim(name)) between 1 and 120
     and char_length(btrim(address)) between 1 and 240
-    and machine_count between 1 and 100
-    and char_length(btrim(products)) between 1 and 1000
+    and machine_count >= 1
+    and machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus')
+    and char_length(products) <= 1000
+    and (public.is_admin() or cardinality(machine_types) between 1 and 3)
+    and machine_types <@ array['big', 'standard', 'mini']::text[]
     and cardinality(tags) <= 10
     and jsonb_typeof(photos) = 'array'
     and (
       public.is_admin()
       or (
-        big_machine_count is not null
-        and standard_machine_count is not null
-        and mini_machine_count is not null
-        and big_machine_count + standard_machine_count + mini_machine_count = machine_count
-        and operator_type in (
+        operator_type in (
           'venue_operator_only',
           'venue_operator_and_machine_owner',
           'machine_owner_only'
@@ -460,10 +502,9 @@ create policy "Owners update their shops" on public.shops
   with check (
     submitted_by = auth.uid()
     and status = 'pending'
-    and big_machine_count is not null
-    and standard_machine_count is not null
-    and mini_machine_count is not null
-    and big_machine_count + standard_machine_count + mini_machine_count = machine_count
+    and machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus')
+    and cardinality(machine_types) between 1 and 3
+    and machine_types <@ array['big', 'standard', 'mini']::text[]
     and operator_type in (
       'venue_operator_only',
       'venue_operator_and_machine_owner',
@@ -478,10 +519,9 @@ create policy "Users edit approved shops for review" on public.shops
   with check (
     submitted_by = auth.uid()
     and status = 'pending'
-    and big_machine_count is not null
-    and standard_machine_count is not null
-    and mini_machine_count is not null
-    and big_machine_count + standard_machine_count + mini_machine_count = machine_count
+    and machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus')
+    and cardinality(machine_types) between 1 and 3
+    and machine_types <@ array['big', 'standard', 'mini']::text[]
     and operator_type in (
       'venue_operator_only',
       'venue_operator_and_machine_owner',

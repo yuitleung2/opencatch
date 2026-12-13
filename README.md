@@ -92,7 +92,9 @@ GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private�
 
 店舖可加入預設及自訂標籤；熱門商品專區會顯示標記為「人氣商品」、「特別商品」或「限時優惠」的店舖。每間店舖最多 3 張 JPG 相片，每張上限 2 MB。相片以 Base64 JSON 儲存在 PostgreSQL，方便 POC 匯入舊資料；大量使用時應改用 Supabase Storage，避免資料庫增長過快。
 
-新增店舖時以大型機、標準機及迷你機三個下拉選單輸入數量，總數會自動計算（需為 1 至 100 部）。場地營運／機主類別為必填；Facebook、Instagram 及電子充電器出租資訊為選填。舊版 JSON 即使沒有新欄位仍可使用；沒有分類數量的舊店舖會繼續顯示原有總數。
+新增店舖時只需從「少於 5 部、5 至 10 部、10 至 20 部、20 至 30 部、30 部以上」選擇機台數量範圍，並必須選擇大型機、標準機或迷你機中最少一種類型。商品／店舖描述為選填。場地營運／機主類別為必填；Facebook、Instagram 及電子充電器出租資訊為選填。重新執行最新 SQL 後，現有雲端店舖會依原有 `machine_count` 自動更新 `machine_count_range`，並依分類數量推斷機台類型；舊版 JSON 店舖則會在載入時自動分類。
+
+沒有分類數量的舊店舖不會猜測機台類型；編輯這些店舖時需選擇最少一種類型。
 
 店舖商品可勾選一番賞、JellyCat、Chiikawai、Pokeman Card、陀螺、零食、電子產品、毛公仔及 Figures 盒，也可填寫其他商品。店舖可標記是否有場務。地址會連結至 Google 地圖，目錄亦可按地址／地區搜尋。附近搜尋會在瀏覽器取得訪客位置，按店舖座標排序；只有已填座標的店舖會出現在附近結果。新增或編輯店舖時，可在店內使用裝置定位填入座標，或手動輸入 Google Maps 座標；附近搜尋不會把訪客位置傳送至伺服器或第三方。
 
@@ -112,9 +114,7 @@ GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private�
       "longitude": 114.1694,
       "open24Hours": true,
       "machineCount": 8,
-      "bigMachineCount": 2,
-      "standardMachineCount": 4,
-      "miniMachineCount": 2,
+      "machineCountRange": "5-10",
       "products": "毛公仔、公仔",
       "hasStaff": true,
       "electronicPayment": true,
@@ -129,4 +129,4 @@ GitHub Pages 網站預設可公開瀏覽，即使來源 repository 是 private�
 }
 ```
 
-`machineCount` 應等於三類機台數量總和；`operatorType` 可為 `venue_operator_only`、`venue_operator_and_machine_owner` 或 `machine_owner_only`。Facebook、Instagram、充電器租借資訊、`tags` 和 `photos` 可選；舊版店舖資料仍可開啟。下載 JSON 備份可匯出目前載入的資料；管理員資料可由管理控制台管理，亦可在 Supabase Dashboard 備份。
+`machineCountRange` 可為 `under-5`、`5-10`、`10-20`、`20-30` 或 `30-plus`；舊版 `machineCount` 資料會載入時依數值自動分類。`operatorType` 可為 `venue_operator_only`、`venue_operator_and_machine_owner` 或 `machine_owner_only`。Facebook、Instagram、充電器租借資訊、`tags` 和 `photos` 可選；舊版店舖資料仍可開啟。下載 JSON 備份可匯出目前載入的資料；管理員資料可由管理控制台管理，亦可在 Supabase Dashboard 備份。

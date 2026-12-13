@@ -118,6 +118,11 @@ textarea:focus-visible {
   letter-spacing: -0.06em;
 }
 
+.brand-mark svg {
+  width: 25px;
+  height: 25px;
+}
+
 .side-navigation > .eyebrow {
   margin: 0 9px 10px;
   font-size: 0.61rem;
@@ -179,6 +184,11 @@ textarea:focus-visible {
 .side-nav-link.active .side-nav-icon {
   background: var(--purple);
   color: #fff;
+}
+
+.side-nav-icon svg {
+  width: 20px;
+  height: 20px;
 }
 
 .notification-badge {
@@ -288,6 +298,26 @@ p {
 .view-heading {
   max-width: 760px;
   margin: 36px 0 23px;
+}
+
+/* Artwork occupies its own column so localized headings never overlap it. */
+.view-heading-illustrated {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(110px, 20vw, 172px);
+  column-gap: 16px;
+  align-items: center;
+}
+
+.view-heading-illustrated > :not(.heading-art) {
+  grid-column: 1;
+}
+
+.heading-art {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
 }
 
 .view-heading .eyebrow {
@@ -863,6 +893,17 @@ p {
   font-size: 1.7rem;
 }
 
+.empty-art-arcade {
+  width: 100px;
+  height: auto;
+  background: transparent;
+}
+
+.empty-art-arcade img {
+  display: block;
+  width: 100%;
+}
+
 .empty-state h3,
 .empty-state h4 {
   margin-bottom: 6px;
@@ -1272,6 +1313,11 @@ p {
     font-size: 0.96rem;
   }
 
+  .side-nav-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
   .site-header {
     min-height: 72px;
   }
@@ -1282,6 +1328,11 @@ p {
 }
 
 @media (max-width: 620px) {
+  .view-heading-illustrated {
+    grid-template-columns: minmax(0, 1fr) 82px;
+    column-gap: 8px;
+  }
+
   .page-layout {
     padding: 0 14px 16px;
   }
