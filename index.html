@@ -80,6 +80,41 @@
         </button>
       </nav>
       <p class="sidebar-note" data-i18n="sidebar.note">香港夾公仔機同好交流站</p>
+      <details class="sidebar-storage">
+        <summary data-i18n="sidebar.storage">資料及備份</summary>
+        <div class="sidebar-storage-body">
+          <section class="data-panel" data-store-panel="shops" aria-label="店舖資料檔案" data-i18n-aria="panel.shop.aria">
+            <div class="data-copy">
+              <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
+              <div>
+                <strong data-i18n="sidebar.storage.shops">店舖</strong>
+                <span data-store-title data-i18n="store.shop.title">尚未連接 shops.json</span>
+                <p data-store-description data-i18n="store.shop.description">開啟店舖資料檔後即可搜尋；新增店舖會儲存至已連接的檔案。</p>
+              </div>
+            </div>
+            <div class="data-actions">
+              <button class="button button-secondary" type="button" data-store-open="shops" data-i18n="store.shop.open">開啟店舖資料</button>
+              <button class="button button-quiet" type="button" data-store-download="shops" data-i18n="sidebar.storage.backup">備份</button>
+            </div>
+            <input data-store-input="shops" type="file" accept=".json,application/json" hidden>
+          </section>
+          <section class="data-panel" data-store-panel="reactions" aria-label="喜歡及不喜歡投票資料" data-i18n-aria="panel.reaction.aria">
+            <div class="data-copy">
+              <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
+              <div>
+                <strong data-i18n="sidebar.storage.votes">投票</strong>
+                <span data-store-title data-i18n="store.reaction.title">投票資料尚未連接</span>
+                <p data-store-description data-i18n="store.reaction.description">喜歡及不喜歡票數會另外儲存至 reactions.json。</p>
+              </div>
+            </div>
+            <div class="data-actions">
+              <button class="button button-quiet" type="button" data-store-open="reactions" data-i18n="store.reaction.open">開啟投票資料</button>
+              <button class="button button-quiet" type="button" data-store-download="reactions" data-i18n="sidebar.storage.backup">備份</button>
+            </div>
+            <input data-store-input="reactions" type="file" accept=".json,application/json" hidden>
+          </section>
+        </div>
+      </details>
     </aside>
 
     <main class="app-shell">
@@ -135,37 +170,6 @@
           <p data-i18n="search.description">搜尋店舖、人氣商品、營業時間、電子支付同機台數量。</p>
         </div>
 
-        <section class="data-panel" data-store-panel="shops" aria-label="店舖資料檔案" data-i18n-aria="panel.shop.aria">
-          <div class="data-copy">
-            <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
-            <div>
-              <strong data-store-title data-i18n="store.shop.title">尚未連接 shops.json</strong>
-              <p data-store-description data-i18n="store.shop.description">開啟店舖資料檔後即可搜尋；新增店舖會儲存至已連接的檔案。</p>
-            </div>
-          </div>
-          <div class="data-actions">
-            <button class="button button-secondary" type="button" data-store-open="shops" data-i18n="store.shop.open">開啟店舖資料</button>
-            <button class="button button-quiet" type="button" data-store-download="shops" data-i18n="store.download">下載副本</button>
-          </div>
-          <input data-store-input="shops" type="file" accept=".json,application/json" hidden>
-        </section>
-
-        <section class="data-panel compact-data-panel" data-store-panel="reactions" aria-label="喜歡及不喜歡投票資料" data-i18n-aria="panel.reaction.aria">
-          <div class="data-copy">
-            <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
-            <div>
-              <strong data-store-title data-i18n="store.reaction.title">投票資料尚未連接</strong>
-              <p data-store-description data-i18n="store.reaction.description">喜歡及不喜歡票數會另外儲存至 reactions.json。</p>
-            </div>
-          </div>
-          <div class="data-actions">
-            <button class="button button-quiet" type="button" data-store-open="reactions" data-i18n="store.reaction.open">開啟投票資料</button>
-            <button class="button button-quiet" type="button" data-store-download="reactions" data-i18n="store.download">下載副本</button>
-          </div>
-          <input data-store-input="reactions" type="file" accept=".json,application/json" hidden>
-          <p class="form-status reaction-status" data-reaction-status role="status" aria-live="polite"></p>
-        </section>
-
         <section class="directory-panel" aria-labelledby="directory-title">
           <div class="directory-heading">
             <div>
@@ -184,6 +188,16 @@
             <label class="field" for="filter-location">
               <span data-i18n="search.location.label">按地址／地區搜尋</span>
               <input id="filter-location" type="search" placeholder="例如：旺角、觀塘或商場名稱" data-i18n-placeholder="search.location.placeholder">
+            </label>
+            <label class="field" for="filter-region">
+              <span data-i18n="search.region.label">地區</span>
+              <select id="filter-region" aria-describedby="filter-region-help">
+                <option value="any" data-i18n="filter.any">不限</option>
+                <option value="hong-kong" data-i18n="region.hongKong">香港島</option>
+                <option value="kowloon" data-i18n="region.kowloon">九龍</option>
+                <option value="new-territories" data-i18n="region.newTerritories">新界</option>
+              </select>
+              <small id="filter-region-help" data-i18n="search.region.help">按地址內的地區名稱分類；地址不明的店舖可能不會顯示。</small>
             </label>
             <div class="filter-row">
               <label class="field" for="filter-open">
@@ -236,6 +250,7 @@
 
           <div class="shop-list" id="shop-list" aria-live="polite"></div>
           <p class="form-status" id="shop-action-status" role="status" aria-live="polite"></p>
+          <p class="form-status" data-reaction-status role="status" aria-live="polite"></p>
           <div class="empty-state" id="empty-state">
             <span class="empty-art empty-art-arcade" aria-hidden="true"><img src="./claw-arcade.svg" alt=""></span>
             <h4 id="empty-title" data-i18n="empty.shop.title">尚未載入店舖資料</h4>
@@ -417,21 +432,7 @@
           <p data-i18n="hot.description">以「人氣商品」、「特別商品」及「限時優惠」標籤尋找店舖好物。</p>
         </div>
 
-        <div class="data-panel compact-data-panel" data-store-panel="reactions" aria-label="喜歡及不喜歡投票資料" data-i18n-aria="panel.reaction.aria">
-          <div class="data-copy">
-            <span class="data-indicator" data-store-indicator aria-hidden="true"></span>
-            <div>
-              <strong data-store-title data-i18n="store.reaction.title">投票資料尚未連接</strong>
-              <p data-store-description data-i18n="store.reaction.description">喜歡及不喜歡票數會另外儲存至 reactions.json。</p>
-            </div>
-          </div>
-          <div class="data-actions">
-            <button class="button button-quiet" type="button" data-store-open="reactions" data-i18n="store.reaction.open">開啟投票資料</button>
-            <button class="button button-quiet" type="button" data-store-download="reactions" data-i18n="store.download">下載副本</button>
-          </div>
-          <input data-store-input="reactions" type="file" accept=".json,application/json" hidden>
-          <p class="form-status reaction-status" data-reaction-status role="status" aria-live="polite"></p>
-        </div>
+        <p class="form-status" data-reaction-status role="status" aria-live="polite"></p>
 
         <section class="directory-panel" aria-label="熱門商品搜尋">
           <div class="filters panel hot-filters">

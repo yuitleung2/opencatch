@@ -58,6 +58,7 @@ const filterPayment = document.querySelector("#filter-payment");
 const filterMachines = document.querySelector("#filter-machines");
 const filterTag = document.querySelector("#filter-tag");
 const filterLocation = document.querySelector("#filter-location");
+const filterRegion = document.querySelector("#filter-region");
 const filterStaff = document.querySelector("#filter-staff");
 const searchNearbyButton = document.querySelector("#search-nearby");
 const clearNearbyButton = document.querySelector("#clear-nearby");
@@ -132,6 +133,50 @@ function productLabel(product) {
 function productSearchTerms(products) {
   const values = splitProducts(products);
   return [String(products || ""), ...values.map(productLabel)];
+}
+
+// Region matching uses known address terms only; ambiguous or incomplete addresses remain unclassified.
+const regionAddressTerms = {
+  "hong-kong": [
+    "香港島", "港島", "hong kong island", "hk island", "中環", "上環", "西環", "西營盤",
+    "堅尼地城", "金鐘", "灣仔", "銅鑼灣", "天后", "北角", "鰂魚涌", "太古", "西灣河",
+    "筲箕灣", "柴灣", "小西灣", "香港仔", "鴨脷洲", "黃竹坑", "赤柱", "薄扶林", "跑馬地",
+    "central", "sheung wan", "sai ying pun", "kennedy town", "admiralty", "wan chai",
+    "causeway bay", "tin hau", "north point", "quarry bay", "taikoo", "sai wan ho",
+    "shau kei wan", "chai wan", "aberdeen", "ap lei chau", "wong chuk hang", "stanley",
+    "pok fu lam", "happy valley"
+  ],
+  "kowloon": [
+    "九龍", "九龙", "kowloon", "尖沙咀", "佐敦", "油麻地", "旺角", "太子", "大角咀",
+    "深水埗", "長沙灣", "荔枝角", "美孚", "石硤尾", "九龍塘", "何文田", "紅磡",
+    "土瓜灣", "馬頭圍", "黃大仙", "鑽石山", "新蒲崗", "慈雲山", "樂富", "觀塘",
+    "牛頭角", "九龍灣", "藍田", "油塘", "秀茂坪",
+    "tsim sha tsui", "jordan", "yau ma tei", "mong kok", "prince edward", "tai kok tsui",
+    "sham shui po", "cheung sha wan", "lai chi kok", "mei foo", "shek kip mei",
+    "ho man tin", "hung hom", "to kwa wan", "wong tai sin", "diamond hill", "san po kong",
+    "lok fu", "kwun tong", "ngau tau kok", "lam tin", "yau tong"
+  ],
+  "new-territories": [
+    "新界", "new territories", "將軍澳", "坑口", "寶琳", "調景嶺", "西貢", "沙田", "大圍",
+    "馬鞍山", "火炭", "大埔", "粉嶺", "上水", "元朗", "天水圍", "屯門", "荃灣", "葵涌",
+    "葵芳", "青衣", "荔景", "大嶼山", "東涌", "愉景灣", "長洲", "梅窩", "大澳", "離島",
+    "tseung kwan o", "hang hau", "po lam", "tiu keng leng", "sai kung", "sha tin",
+    "shatin", "tai wai", "ma on shan", "fo tan", "tai po", "fanling", "sheung shui",
+    "yuen long", "tin shui wai", "tuen mun", "tsuen wan", "kwai chung", "kwai fong",
+    "tsing yi", "lai king", "lantau", "tung chung", "discovery bay", "cheung chau",
+    "mui wo", "tai o"
+  ]
+};
+
+function regionForAddress(address) {
+  const normalized = address.toLocaleLowerCase();
+  const matchingRegions = Object.entries(regionAddressTerms)
+    .filter(([, terms]) => terms.some((term) => {
+      if (!/^[a-z ]+$/.test(term)) return normalized.includes(term);
+      return new RegExp(`(^|[^a-z])${term.replace(/ /g, "\\s+")}(?=$|[^a-z])`).test(normalized);
+    }))
+    .map(([region]) => region);
+  return matchingRegions.length === 1 ? matchingRegions[0] : null;
 }
 
 function hasShopCoordinates(shop) {
@@ -382,10 +427,15 @@ function updateAccessUI() {
 
 function setStoreStatus(storeKey, title, description, connected) {
   storeStatuses.set(storeKey, { title, description, connected });
+  if ((storeKey === "shops" || storeKey === "reactions")
+    && ["status.store.error", "status.fileOpenError", "status.fileLoadError"].includes(title.key)) {
+    document.querySelector(".sidebar-storage").open = true;
+  }
   for (const panel of document.querySelectorAll(`[data-store-panel="${storeKey}"]`)) {
     panel.querySelector("[data-store-title]").textContent = localizedText(title);
     panel.querySelector("[data-store-description]").textContent = localizedText(description);
     panel.querySelector("[data-store-indicator]").classList.toggle("connected", connected);
+    panel.classList.toggle("is-online", connected && title.key === "status.store.connected");
   }
 }
 
@@ -991,6 +1041,7 @@ function renderShopCard(shop, extraClass, options = {}) {
 function renderShopDirectory() {
   const query = searchQuery.value.trim().toLocaleLowerCase();
   const locationQuery = filterLocation.value.trim().toLocaleLowerCase();
+  const regionValue = filterRegion.value;
   const openValue = filterOpen.value;
   const paymentValue = filterPayment.value;
   const machinesValue = filterMachines.value;
@@ -1000,13 +1051,14 @@ function renderShopDirectory() {
     const matchesText = !query || [shop.name, shop.address, ...productSearchTerms(shop.products), ...shop.tags]
       .some((value) => value.toLocaleLowerCase().includes(query));
     const matchesLocation = !locationQuery || shop.address.toLocaleLowerCase().includes(locationQuery);
+    const matchesRegion = regionValue === "any" || regionForAddress(shop.address) === regionValue;
     const matchesOpen = openValue === "any" || shop.open24Hours === (openValue === "yes");
     const matchesPayment = paymentValue === "any" || shop.electronicPayment === (paymentValue === "yes");
     const shopRange = shop.machineCountRange || machineCountRangeFromCount(shop.machineCount);
     const matchesMachines = machinesValue === "any" || shopRange === machinesValue;
     const matchesTag = tagValue === "any" || shop.tags.includes(tagValue);
     const matchesStaff = staffValue === "any" || shop.hasStaff === (staffValue === "yes");
-    return matchesText && matchesLocation && matchesOpen && matchesPayment && matchesMachines && matchesTag && matchesStaff;
+    return matchesText && matchesLocation && matchesRegion && matchesOpen && matchesPayment && matchesMachines && matchesTag && matchesStaff;
   });
 
   let cards;
@@ -2189,7 +2241,7 @@ for (const filter of [searchQuery, filterOpen, filterPayment, filterMachines, fi
   filter.addEventListener("input", renderShopDirectory);
   filter.addEventListener("change", renderShopDirectory);
 }
-for (const filter of [filterLocation, filterStaff]) {
+for (const filter of [filterLocation, filterRegion, filterStaff]) {
   filter.addEventListener("input", renderShopDirectory);
   filter.addEventListener("change", renderShopDirectory);
 }
@@ -2239,6 +2291,7 @@ for (const button of document.querySelectorAll("[data-maintenance-tab]")) {
 document.querySelector("#clear-filters").addEventListener("click", () => {
   searchQuery.value = "";
   filterLocation.value = "";
+  filterRegion.value = "any";
   filterOpen.value = "any";
   filterPayment.value = "any";
   filterMachines.value = "any";
@@ -2261,7 +2314,9 @@ async function initializeStorage() {
     return;
   }
 
-  document.querySelector('[data-store-open="shops"]').textContent = t("store.shop.import");
+  const shopImportButton = document.querySelector('[data-store-open="shops"]');
+  shopImportButton.dataset.i18n = "store.shop.import";
+  shopImportButton.textContent = t("store.shop.import");
   for (const button of document.querySelectorAll("[data-store-open]")) {
     if (button.dataset.storeOpen !== "shops") button.hidden = true;
   }

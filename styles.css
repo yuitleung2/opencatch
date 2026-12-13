@@ -83,6 +83,8 @@ textarea:focus-visible {
   position: sticky;
   top: 20px;
   align-self: start;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
   margin: 20px 0;
   padding: 18px 13px 15px;
   border: 1px solid rgba(232, 224, 245, 0.94);
@@ -395,6 +397,61 @@ p {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 7px;
+}
+
+/* Keep storage controls compact while retaining error details and file actions. */
+.sidebar-storage {
+  margin: 14px 5px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.sidebar-storage summary {
+  color: #514968;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.sidebar-storage-body {
+  margin-top: 10px;
+}
+
+.sidebar-storage .data-panel {
+  display: block;
+  margin-bottom: 8px;
+  padding: 10px;
+  background: #faf8ff;
+}
+
+.sidebar-storage .data-copy {
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.sidebar-storage .data-indicator {
+  margin-top: 4px;
+}
+
+.sidebar-storage [data-store-title] {
+  display: block;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.sidebar-storage .is-online [data-store-description] {
+  display: none;
+}
+
+.sidebar-storage .data-actions {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+
+.sidebar-storage .data-actions .button {
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 0.7rem;
 }
 
 .button {
@@ -1281,6 +1338,8 @@ p {
     order: 2;
     align-self: center;
     width: min(calc(100% - 20px), 540px);
+    max-height: none;
+    overflow: visible;
     margin: 0;
     padding: 7px 7px calc(7px + env(safe-area-inset-bottom));
     box-shadow: 0 10px 32px rgba(50, 37, 86, 0.18);
@@ -1295,6 +1354,25 @@ p {
   .side-nav-links {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 3px;
+  }
+
+  .sidebar-storage {
+    margin: 4px 3px 0;
+    padding-top: 5px;
+  }
+
+  .sidebar-storage-body {
+    position: absolute;
+    right: 7px;
+    bottom: calc(100% + 8px);
+    left: 7px;
+    max-height: 50vh;
+    overflow-y: auto;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: #fff;
+    box-shadow: 0 10px 32px rgba(50, 37, 86, 0.18);
   }
 
   .side-nav-link {
