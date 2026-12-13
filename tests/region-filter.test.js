@@ -8,6 +8,7 @@ for (const [address, expected] of [
   ["Mong Kok, Kowloon", "kowloon"],
   ["上水中心", "new-territories"],
   ["將軍澳寶琳", "new-territories"],
+  ["新都城二期", "new-territories"],
   ["Tuen Mun", "new-territories"],
   ["Discovery Bay", "new-territories"],
   ["香港某商場", null],

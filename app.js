@@ -157,10 +157,10 @@ const regionAddressTerms = {
     "lok fu", "kwun tong", "ngau tau kok", "lam tin", "yau tong"
   ],
   "new-territories": [
-    "新界", "new territories", "將軍澳", "坑口", "寶琳", "調景嶺", "西貢", "沙田", "大圍",
+    "新界", "new territories", "將軍澳", "坑口", "寶琳", "新都城", "調景嶺", "西貢", "沙田", "大圍",
     "馬鞍山", "火炭", "大埔", "粉嶺", "上水", "元朗", "天水圍", "屯門", "荃灣", "葵涌",
     "葵芳", "青衣", "荔景", "大嶼山", "東涌", "愉景灣", "長洲", "梅窩", "大澳", "離島",
-    "tseung kwan o", "hang hau", "po lam", "tiu keng leng", "sai kung", "sha tin",
+    "tseung kwan o", "hang hau", "po lam", "metro city plaza", "tiu keng leng", "sai kung", "sha tin",
     "shatin", "tai wai", "ma on shan", "fo tan", "tai po", "fanling", "sheung shui",
     "yuen long", "tin shui wai", "tuen mun", "tsuen wan", "kwai chung", "kwai fong",
     "tsing yi", "lai king", "lantau", "tung chung", "discovery bay", "cheung chau",
