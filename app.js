@@ -96,7 +96,7 @@ for (const [value, translationKey] of machineCountRanges) {
 }
 
 function machineCountRangeFromCount(count) {
-  if (!Number.isInteger(count) || count < 1) return "under-5";
+  if (!Number.isInteger(count) || count < 1) return null;
   if (count < 5) return "under-5";
   if (count <= 10) return "5-10";
   if (count <= 20) return "10-20";
@@ -303,9 +303,9 @@ function beginShopEdit(shop) {
   shopForm.reset();
   document.querySelector("#shop-name").value = shop.name;
   document.querySelector("#shop-address").value = shop.address;
-  document.querySelector("#open-24").value = shop.open24Hours ? "yes" : "no";
+  document.querySelector("#open-24").value = typeof shop.open24Hours === "boolean" ? (shop.open24Hours ? "yes" : "no") : "";
   document.querySelector("#machine-count-range").value =
-    shop.machineCountRange || machineCountRangeFromCount(shop.machineCount);
+    shop.machineCountRange || machineCountRangeFromCount(shop.machineCount) || "";
   for (const checkbox of shopForm.querySelectorAll('input[name="machineTypes"]')) {
     checkbox.checked = machineTypesForShop(shop).includes(checkbox.value);
   }
@@ -321,7 +321,7 @@ function beginShopEdit(shop) {
   document.querySelector("#shop-products-other").value = productParts
     .filter((product) => !shopProductOptions.some(([value]) => value === product))
     .join(", ");
-  document.querySelector("#electronic-payment").value = shop.electronicPayment ? "yes" : "no";
+  document.querySelector("#electronic-payment").value = typeof shop.electronicPayment === "boolean" ? (shop.electronicPayment ? "yes" : "no") : "";
   document.querySelector("#facebook-account").value = shop.facebookAccount || "";
   document.querySelector("#instagram-account").value = shop.instagramAccount || "";
   const chargerRentalValue = shop.chargerRentalAvailable;
@@ -488,10 +488,9 @@ function parseStoreData(storeKey, text) {
       typeof shop.id === "string" &&
       typeof shop.name === "string" &&
       typeof shop.address === "string" &&
-      typeof shop.open24Hours === "boolean" &&
-      Number.isInteger(shop.machineCount) &&
-      shop.machineCount >= 1 &&
-      (shop.machineCountRange === undefined || machineCountRanges.some(([value]) => value === shop.machineCountRange)) &&
+      (shop.open24Hours === null || typeof shop.open24Hours === "boolean") &&
+      (shop.machineCount === null || (Number.isInteger(shop.machineCount) && shop.machineCount >= 1)) &&
+      (shop.machineCountRange == null || machineCountRanges.some(([value]) => value === shop.machineCountRange)) &&
       (shop.machineTypes === undefined || (Array.isArray(shop.machineTypes)
         && shop.machineTypes.length <= 3
         && shop.machineTypes.every((value) => ["big", "standard", "mini"].includes(value)))) &&
@@ -509,7 +508,9 @@ function parseStoreData(storeKey, text) {
         || Number.isFinite(shop.latitude) && shop.latitude >= -90 && shop.latitude <= 90
           && Number.isFinite(shop.longitude) && shop.longitude >= -180 && shop.longitude <= 180) &&
       (shop.products === undefined || typeof shop.products === "string") &&
-      typeof shop.electronicPayment === "boolean" &&
+      (shop.sourceNotes === undefined || (typeof shop.sourceNotes === "string" && shop.sourceNotes.length <= 1500)) &&
+      (shop.status === undefined || ["approved", "pending", "rejected"].includes(shop.status)) &&
+      (shop.electronicPayment === null || typeof shop.electronicPayment === "boolean") &&
       (shop.tags === undefined || (Array.isArray(shop.tags) && shop.tags.every((tag) => typeof tag === "string"))) &&
       (shop.photos === undefined || (
         Array.isArray(shop.photos) &&
@@ -923,9 +924,9 @@ function renderShopCard(shop, extraClass, options = {}) {
   const details = document.createElement("div");
   details.className = "shop-tags";
   details.append(
-    makeTag(t(shop.open24Hours ? "shop.hours.open" : "shop.hours.closed"), shop.open24Hours ? "tag-purple" : "tag-muted"),
+    makeTag(t(typeof shop.open24Hours !== "boolean" ? "shop.hours.unknown" : shop.open24Hours ? "shop.hours.open" : "shop.hours.closed"), shop.open24Hours ? "tag-purple" : "tag-muted"),
     makeTag(t("shop.machineRange", { range: machineCountRangeLabel(shop) }), "tag-lime"),
-    makeTag(t(shop.electronicPayment ? "shop.payment.yes" : "shop.payment.no"), "tag-muted")
+    makeTag(t(typeof shop.electronicPayment !== "boolean" ? "shop.payment.unknown" : shop.electronicPayment ? "shop.payment.yes" : "shop.payment.no"), "tag-muted")
   );
   const machineTypeTranslation = {
     big: "machines.type.big",
@@ -975,6 +976,12 @@ function renderShopCard(shop, extraClass, options = {}) {
 
   card.append(title, address, details);
   if (productNames) card.append(products);
+  if (shop.sourceNotes) {
+    const sourceNotes = document.createElement("p");
+    sourceNotes.className = "shop-products";
+    sourceNotes.textContent = t("shop.sourceNotes", { notes: shop.sourceNotes });
+    card.append(sourceNotes);
+  }
   card.append(...socialDetails);
   if (cloudConfigured && options.showFavorite !== false) {
     const favoriteStatus = document.createElement("p");
@@ -1889,6 +1896,7 @@ shopForm.addEventListener("submit", async (event) => {
       standardMachineCount: null,
       miniMachineCount: null,
       products,
+      sourceNotes: shopBeingEdited?.sourceNotes || "",
       hasStaff: formData.get("hasStaff") === "yes",
       tags,
       photos: photoInput.files.length

@@ -46,13 +46,13 @@
   }
 
   function mapShop(row) {
-    const machineCount = Number(row.machine_count);
-    const machineCountRange = row.machine_count_range || (
+    const machineCount = row.machine_count == null ? null : Number(row.machine_count);
+    const machineCountRange = row.machine_count_range || (machineCount === null ? null : (
       machineCount < 5 ? "under-5" :
       machineCount <= 10 ? "5-10" :
       machineCount <= 20 ? "10-20" :
       machineCount <= 30 ? "20-30" : "30-plus"
-    );
+    ));
     const machineTypes = Array.isArray(row.machine_types) && row.machine_types.length
       ? row.machine_types
       : [
@@ -74,6 +74,7 @@
       standardMachineCount: row.standard_machine_count,
       miniMachineCount: row.mini_machine_count,
       products: row.products,
+      sourceNotes: row.source_notes || "",
       hasStaff: typeof row.has_staff === "boolean" ? row.has_staff : null,
       electronicPayment: row.electronic_payment,
       operatorType: row.operator_type,
@@ -241,12 +242,12 @@
 
   function shopRow(shop) {
     // Older JSON files have exact counts but no range or selected machine types.
-    const machineCountRange = shop.machineCountRange || (
+    const machineCountRange = shop.machineCountRange || (shop.machineCount == null ? null : (
       shop.machineCount < 5 ? "under-5" :
       shop.machineCount <= 10 ? "5-10" :
       shop.machineCount <= 20 ? "10-20" :
       shop.machineCount <= 30 ? "20-30" : "30-plus"
-    );
+    ));
     const machineTypes = shop.machineTypes || [
       shop.bigMachineCount > 0 ? "big" : null,
       shop.standardMachineCount > 0 ? "standard" : null,
@@ -267,6 +268,7 @@
       standard_machine_count: shop.standardMachineCount ?? null,
       mini_machine_count: shop.miniMachineCount ?? null,
       products: shop.products || "",
+      source_notes: shop.sourceNotes || "",
       has_staff: typeof shop.hasStaff === "boolean" ? shop.hasStaff : null,
       electronic_payment: shop.electronicPayment,
       operator_type: shop.operatorType || null,
@@ -343,7 +345,7 @@
     if (session?.profile?.role !== "admin") throw new Error("只有管理員可以匯入店舖資料。");
     for (let index = 0; index < importedShops.length; index += 5) {
       const batch = importedShops.slice(index, index + 5).map((shop) =>
-        shopRow({ ...shop, status: "approved", submittedBy: null })
+        shopRow({ ...shop, status: shop.status === "pending" ? "pending" : "approved", submittedBy: null })
       );
       await request("shops?on_conflict=id", {
         method: "POST",

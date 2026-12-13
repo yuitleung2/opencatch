@@ -49,8 +49,8 @@ create table if not exists public.shops (
   address text not null check (char_length(btrim(address)) between 1 and 240),
   latitude double precision,
   longitude double precision,
-  open_24_hours boolean not null,
-  machine_count integer not null check (machine_count >= 1),
+  open_24_hours boolean,
+  machine_count integer check (machine_count >= 1),
   machine_count_range text check (machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus')),
   big_machine_count integer check (big_machine_count between 0 and 100),
   standard_machine_count integer check (standard_machine_count between 0 and 100),
@@ -58,7 +58,8 @@ create table if not exists public.shops (
   products text not null default '' check (char_length(products) <= 1000),
   machine_types text[] not null default '{}',
   has_staff boolean,
-  electronic_payment boolean not null,
+  electronic_payment boolean,
+  source_notes text not null default '' check (char_length(source_notes) <= 1500),
   operator_type text check (operator_type in (
     'venue_operator_only',
     'venue_operator_and_machine_owner',
@@ -90,6 +91,11 @@ alter table public.shops add column if not exists submitted_by uuid references a
 alter table public.shops add column if not exists latitude double precision;
 alter table public.shops add column if not exists longitude double precision;
 alter table public.shops add column if not exists has_staff boolean;
+-- Imported public listings may not disclose hours, payment, or the number of machines.
+alter table public.shops alter column open_24_hours drop not null;
+alter table public.shops alter column machine_count drop not null;
+alter table public.shops alter column electronic_payment drop not null;
+alter table public.shops add column if not exists source_notes text not null default '' check (char_length(source_notes) <= 1500);
 alter table public.shops add column if not exists big_machine_count integer;
 alter table public.shops add column if not exists standard_machine_count integer;
 alter table public.shops add column if not exists mini_machine_count integer;
@@ -125,7 +131,7 @@ set machine_count_range =
     when machine_count <= 30 then '20-30'
     else '30-plus'
   end
-where machine_count_range is null;
+where machine_count_range is null and machine_count is not null;
 -- Infer machine types from legacy category counts; the shop form stores the selected types directly.
 update public.shops
 set machine_types = array_remove(array[
@@ -471,8 +477,12 @@ create policy "Users submit pending shops" on public.shops
     )
     and char_length(btrim(name)) between 1 and 120
     and char_length(btrim(address)) between 1 and 240
-    and machine_count >= 1
-    and machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus')
+    and (public.is_admin() or (
+      machine_count >= 1
+      and machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus')
+      and open_24_hours is not null
+      and electronic_payment is not null
+    ))
     and char_length(products) <= 1000
     and (public.is_admin() or cardinality(machine_types) between 1 and 3)
     and machine_types <@ array['big', 'standard', 'mini']::text[]
@@ -502,6 +512,9 @@ create policy "Owners update their shops" on public.shops
   with check (
     submitted_by = auth.uid()
     and status = 'pending'
+    and open_24_hours is not null
+    and machine_count >= 1
+    and electronic_payment is not null
     and machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus')
     and cardinality(machine_types) between 1 and 3
     and machine_types <@ array['big', 'standard', 'mini']::text[]
@@ -519,6 +532,9 @@ create policy "Users edit approved shops for review" on public.shops
   with check (
     submitted_by = auth.uid()
     and status = 'pending'
+    and open_24_hours is not null
+    and machine_count >= 1
+    and electronic_payment is not null
     and machine_count_range in ('under-5', '5-10', '10-20', '20-30', '30-plus')
     and cardinality(machine_types) between 1 and 3
     and machine_types <@ array['big', 'standard', 'mini']::text[]
